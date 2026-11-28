@@ -84,4 +84,14 @@
     <string name="listen_noengine">Auf diesem Handy wurde keine Sprachausgabe gefunden</string>
     <string name="listen_notif">Wird vorgelesen</string>
     <string name="listen_stop">Stopp – ich lese selbst</string>
+    <string name="v_better">Bessere Stimmen (offline)</string>
+    <string name="v_better_hint">Natürliche Stimmen ohne Internet. Jede braucht einen einmaligen Download.</string>
+    <string name="v_installed">Installiert ✓</string>
+    <string name="v_neural_on">Natürliche Stimmen: AN (tippen für Systemstimme)</string>
+    <string name="v_neural_off">Natürliche Stimmen: AUS (tippen zum Einschalten)</string>
+    <string name="v_delete_q">Diese Stimme vom Handy löschen?</string>
+    <string name="v_delete">Löschen</string>
+    <string name="dl_progress">Wird geladen… %1$d%%</string>
+    <string name="dl_done">Stimme ist bereit</string>
+    <string name="dl_fail">Download fehlgeschlagen. Prüfe deine Internetverbindung.</string>
 </resources>

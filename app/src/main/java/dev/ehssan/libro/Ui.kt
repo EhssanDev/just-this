@@ -78,6 +78,7 @@ object Cfg {
     const val SORT = "s_sort"
     const val RATE = "l_rate"       // speech rate x100
     const val VOICE = "l_voice"     // 0 auto, 1 ar, 2 en, 3 de
+    const val NEURAL = "l_neural"
     const val VIEW = "s_view"       // 0 spines on a bookcase, 1 covers
 
     fun resetReader(c: Context) = p(c).edit().remove(SIZE).remove(LOOK).remove(BRIGHT).remove(SPEED).remove(CURL)

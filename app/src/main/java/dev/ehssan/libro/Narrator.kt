@@ -2,6 +2,8 @@ package dev.ehssan.libro
 
 import android.app.Activity
 import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Handler
@@ -63,6 +65,108 @@ class Narrator(private val a: Activity, private val file: File, private val coun
     private val am = a.getSystemService(AudioManager::class.java)
     private var focus: AudioFocusRequest? = null
 
+    // neural (offline Piper) playback
+    private val nexec = Executors.newSingleThreadExecutor()
+    private var piper: Piper? = null
+    private var piperLang = ""
+    private var run: Run? = null
+
+    private class Run(val u: Int, val startIdx: Int, val track: AudioTrack) {
+        val ends = ArrayList<Long>()
+    }
+
+    /** Which chunk is audible right now (neural mode). */
+    private fun neuralPos(): Int {
+        val r = run ?: return chunkIdx
+        val head = try { r.track.playbackHeadPosition.toLong() and 0xFFFFFFFFL } catch (e: Exception) { 0L }
+        synchronized(r.ends) {
+            val k = r.ends.indexOfFirst { it > head }
+            return r.startIdx + (if (k < 0) maxOf(r.ends.size - 1, 0) else k)
+        }
+    }
+
+    private fun neuralStop() {
+        val r = run ?: return
+        chunkIdx = neuralPos()
+        run = null
+        try { r.track.pause(); r.track.flush(); r.track.release() } catch (e: Exception) { }
+    }
+
+    /** A voice was downloaded or deleted. */
+    fun voicesChanged() {
+        nexec.execute { piper?.release(); piper = null; piperLang = "" }
+    }
+
+    private fun neuralVoice(loc: Locale): Voice? {
+        if (!Cfg.bool(a, Cfg.NEURAL, true)) return null
+        val v = Voices.forLang(loc.language) ?: return null
+        return if (Voices.installed(a, v)) v else null
+    }
+
+    private fun neuralSpeak(i: Int, v: Voice) {
+        neuralStop()
+        tts?.stop()
+        ugen++
+        val u = ugen
+        val list = chunks
+        val speed = rate
+        val pg = page
+        nexec.execute {
+            if (u != ugen) return@execute
+            val p = try {
+                if (piper == null || piperLang != v.lang) {
+                    piper?.release()
+                    piper = Piper(a.applicationContext, v)
+                    piperLang = v.lang
+                }
+                piper!!
+            } catch (e: Throwable) {
+                main.post { if (u == ugen && active) { stop(); cb.ended("noengine") } }
+                return@execute
+            }
+            val min = AudioTrack.getMinBufferSize(p.rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(p.rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(maxOf(min, p.rate * 2 * 25))
+                .setTransferMode(AudioTrack.MODE_STREAM).build()
+            val r = Run(u, i, track)
+            main.post { if (u == ugen) run = r else try { track.release() } catch (e: Exception) { } }
+            track.play()
+            var total = 0L
+            var ok = true
+            for (k in i until list.size) {
+                if (u != ugen) { ok = false; break }
+                val audio = try { p.say(list[k], speed) } catch (e: Throwable) { null }
+                if (u != ugen) { ok = false; break }
+                if (audio != null) {
+                    val s = audio.samples
+                    val pcm = ShortArray(s.size) { (s[it].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
+                    var off = 0
+                    while (off < pcm.size) {
+                        if (u != ugen) { ok = false; break }
+                        val n = try { track.write(pcm, off, minOf(pcm.size - off, 8192)) } catch (e: Exception) { -1 }
+                        if (n <= 0) { ok = false; break }
+                        off += n
+                    }
+                    total += pcm.size
+                }
+                synchronized(r.ends) { r.ends.add(total) }
+                if (!ok) break
+            }
+            if (ok) {
+                // wait until everything written has actually been played
+                while (u == ugen) {
+                    val head = try { track.playbackHeadPosition.toLong() and 0xFFFFFFFFL } catch (e: Exception) { total }
+                    if (head >= total) break
+                    try { Thread.sleep(60) } catch (e: InterruptedException) { break }
+                }
+                if (u == ugen) main.post { if (u == ugen && active && !paused && page == pg) { run = null; pageDone() } }
+            }
+            try { track.release() } catch (e: Exception) { }
+        }
+    }
+
     // ---------- control ----------
 
     fun start(p: Int) {
@@ -82,6 +186,7 @@ class Narrator(private val a: Activity, private val file: File, private val coun
     fun pause() {
         if (!active || paused) return
         paused = true
+        neuralStop()
         ugen++
         tts?.stop()
         focusOff()
@@ -101,6 +206,7 @@ class Narrator(private val a: Activity, private val file: File, private val coun
         active = false
         paused = false
         gen++
+        neuralStop()
         ugen++
         tts?.stop()
         focusOff()
@@ -116,18 +222,24 @@ class Narrator(private val a: Activity, private val file: File, private val coun
         chunkIdx = 0
         emptyStreak = 0
         gen++
+        neuralStop()
         ugen++
         tts?.stop()
         if (!paused) loadAndSpeak()
     }
 
     fun restartChunk() {
-        if (active && !paused && chunks.isNotEmpty() && chunkPage == page) speakFrom(chunkIdx)
+        if (active && !paused && chunks.isNotEmpty() && chunkPage == page) {
+            if (run != null) chunkIdx = neuralPos()
+            speakFrom(chunkIdx)
+        }
     }
 
     fun shutdown() {
         stop()
         exec.shutdownNow()
+        nexec.execute { piper?.release(); piper = null }
+        nexec.shutdown()
         tts?.shutdown()
         tts = null
         try { pdoc?.close() } catch (e: Exception) { }
@@ -213,8 +325,10 @@ class Narrator(private val a: Activity, private val file: File, private val coun
     }
 
     private fun speakFrom(i: Int) {
-        val t = tts ?: return
         val loc = forced ?: bookLang ?: Locale.ENGLISH
+        neuralVoice(loc)?.let { neuralSpeak(i, it); return }
+        neuralStop()
+        val t = tts ?: return
         val r = t.setLanguage(loc)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
             stop()
