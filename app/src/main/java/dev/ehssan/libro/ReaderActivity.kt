@@ -220,7 +220,7 @@ class ReaderActivity : Activity() {
             fun go() {
                 if (started) return
                 started = true
-                Sfx.play(this, Sfx.COVER)
+                Sfx.play(this, Sfx.BOOK_OPEN)
                 iv.animate().scaleX(0f).setStartDelay(60).setDuration(720).setInterpolator(AccelerateInterpolator(1.4f))
                     .withEndAction {
                         root.removeView(iv)
@@ -363,10 +363,12 @@ class ReaderActivity : Activity() {
         val p = flip.cur
         if (book.marks.contains(p)) {
             book.marks.remove(p as Any)
+            Sfx.play(this, Sfx.MARK_OFF)
             Toast.makeText(this, R.string.bm_removed, Toast.LENGTH_SHORT).show()
         } else {
             book.marks.add(p)
             book.marks.sort()
+            Sfx.play(this, Sfx.MARK_ON)
             Toast.makeText(this, R.string.bm_added, Toast.LENGTH_SHORT).show()
         }
         Lib.update(this, book.id) { it.marks = ArrayList(book.marks) }
@@ -505,6 +507,7 @@ class ReaderActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        if (isFinishing) Sfx.play(this, Sfx.BOOK_CLOSE)
         if (::flip.isInitialized) Lib.update(this, book.id) { it.last = flip.cur; it.opened = System.currentTimeMillis() }
     }
 

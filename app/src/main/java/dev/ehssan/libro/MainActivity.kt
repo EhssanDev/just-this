@@ -343,6 +343,7 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     importing--
+                    Sfx.play(this, Sfx.PLACE)
                     if (importing <= 0) busy.visibility = View.GONE
                     refresh()
                 }
@@ -440,7 +441,7 @@ class MainActivity : Activity() {
 
     private fun pullOut(b: Book, rShelf: RectF) {
         if (pull != null) return
-        Sfx.play(this, Sfx.SLIDE)
+        Sfx.play(this, Sfx.PULL)
         val root = rootFl
         val sl = IntArray(2)
         val rl = IntArray(2)
@@ -538,6 +539,7 @@ class MainActivity : Activity() {
 
     private fun closePull() {
         val big = pullCover ?: return
+        Sfx.play(this, Sfx.PLACE)
         pullInfo?.animate()?.alpha(0f)?.setDuration(120)?.start()
         pullScrim?.animate()?.alpha(0f)?.setDuration(300)?.start()
         val rl = IntArray(2)
@@ -617,6 +619,7 @@ class MainActivity : Activity() {
                     else -> AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setMessage(getString(R.string.delete_confirm, b.title))
                         .setPositiveButton(R.string.menu_delete) { _, _ ->
+                            Sfx.play(this, Sfx.DROP)
                             covers.remove(b.id)
                             Lib.remove(this, b.id)
                             refresh()

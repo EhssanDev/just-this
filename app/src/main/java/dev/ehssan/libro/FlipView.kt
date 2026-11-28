@@ -179,6 +179,7 @@ class FlipView(c: Context) : View(c) {
         if (count == 0 || mode != 0) return
         val n = i.coerceIn(0, count - 1)
         if (n == cur) return
+        if (abs(n - cur) > 1) Sfx.riffle(context) else Sfx.flip(context, 300)
         cur = n
         pageSwitched()
         onPage(cur)
@@ -201,7 +202,7 @@ class FlipView(c: Context) : View(c) {
     }
 
     private fun jump(d: Int) {
-        Sfx.play(context, Sfx.FLIP)
+        Sfx.flip(context, 320)
         cur = (cur + d).coerceIn(0, count - 1)
         pageSwitched()
         onPage(cur)
@@ -659,12 +660,12 @@ class FlipView(c: Context) : View(c) {
 
     private fun animateTo(target: Float, commit: Boolean) {
         mode = 2
-        if (commit) Sfx.play(context, Sfx.FLIP)
         val from = tx
         val uy0 = effUy
         val a = ValueAnimator.ofFloat(0f, 1f)
         val k = when (speed) { 0 -> 0.6f; 2 -> 1.7f; else -> 1f }
         a.duration = ((260 + 260 * abs(target - from) / (2 * pw)) * k).toLong()
+        if (commit) Sfx.flip(context, a.duration)
         a.interpolator = if (commit) AccelerateDecelerateInterpolator() else DecelerateInterpolator()
         a.addUpdateListener {
             val f = it.animatedValue as Float

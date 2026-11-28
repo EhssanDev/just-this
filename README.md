@@ -10,3 +10,6 @@ Turn any PDF into a real-feeling book. Add PDFs to your shelf, tap one to read, 
 - English, Arabic and German.
 
 Build: push to GitHub, then download `libro-debug` from the Actions run.
+
+## Sound credits
+Page, book, leather, cloth and wood recordings are from Kenney.nl "RPG Audio" and "Impact Sounds" (CC0 / public domain).

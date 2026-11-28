@@ -90,6 +90,11 @@ class Ico(c: Context, private val kind: Int, var color: Int = Color.WHITE, var f
         const val BOOKMARK = 5; const val GEAR = 6; const val CLOSE = 7; const val LIST = 8
     }
 
+    override fun performClick(): Boolean {
+        Sfx.play(context, Sfx.TICK)
+        return super.performClick()
+    }
+
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -234,7 +239,7 @@ class Kit(private val a: Activity) {
         val st = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         s.thumbTintList = ColorStateList(st, intArrayOf(accent, Color.rgb(170, 170, 175)))
         s.trackTintList = ColorStateList(st, intArrayOf(Color.argb(120, 232, 184, 75), hair))
-        s.setOnCheckedChangeListener { _, v -> onChange(v) }
+        s.setOnCheckedChangeListener { _, v -> Sfx.play(a, Sfx.TICK); onChange(v) }
         r.addView(s)
         r.setOnClickListener { s.toggle() }
         return r
@@ -286,7 +291,9 @@ class Kit(private val a: Activity) {
             w.setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
             if (!dim) w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
+        d.setOnDismissListener { Sfx.play(a, Sfx.SHEET_CLOSE) }
         d.show()
+        Sfx.play(a, Sfx.SHEET_OPEN)
         return d
     }
 }
