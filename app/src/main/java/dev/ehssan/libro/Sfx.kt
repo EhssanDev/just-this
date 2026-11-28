@@ -109,10 +109,9 @@ object Sfx {
         val st = stream
         stream = 0
         if (sp != null && st != 0) {
-            sp.setVolume(st, 0.05f, 0.05f)
+            sp.setVolume(st, 0f, 0f)
             ui.postDelayed({ try { sp.stop(st) } catch (e: Exception) { } }, 60)
         }
-        if (landed && on(c)) go(R.raw.flip_fast, 0.22f, 0.9f * j(0.05f))
     }
 
     private fun on(c: Context) = Cfg.bool(c, Cfg.SOUND, true)
