@@ -176,7 +176,7 @@ class ShelfView(c: Context) : View(c) {
             p.shader = null
             c.drawBitmap(t, frameW, top, null)
             // depth shading inside the compartment
-            p.shader = LinearGradient(0f, top, 0f, top + px(52f), Color.argb(170, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            p.shader = LinearGradient(0f, top, 0f, top + px(52f), Color.argb(if (covers) 90 else 170, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             c.drawRect(frameW, top, width - frameW, top + px(52f), p)
             p.shader = LinearGradient(frameW, 0f, frameW + px(26f), 0f, Color.argb(120, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             c.drawRect(frameW, top, frameW + px(26f), bot, p)
@@ -220,6 +220,7 @@ class ShelfView(c: Context) : View(c) {
     }
 
     private val clipP = Path()
+    private val bp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
 
     private fun drawLabel(c: Canvas, it: Placed, bot: Float) {
         tp.color = Color.rgb(245, 233, 211)
@@ -257,7 +258,7 @@ class ShelfView(c: Context) : View(c) {
             val sh = bm.height * s
             val l = x + (w - sw) / 2f
             val t = bt + (it.h - sh) / 2f
-            c.drawBitmap(bm, null, RectF(l, t, l + sw, t + sh), p)
+            c.drawBitmap(bm, null, RectF(l, t, l + sw, t + sh), bp)
         } else {
             p.color = it.color
             c.drawRect(x, bt, x + w, it.bottom, p)
@@ -274,6 +275,8 @@ class ShelfView(c: Context) : View(c) {
         p.shader = LinearGradient(x, bt, x + w, it.bottom, Color.argb(40, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
         c.drawRect(x, bt, x + w, it.bottom, p)
         p.shader = null
+        p.color = Color.argb(70, 255, 255, 255)
+        c.drawRect(x, bt, x + w, bt + px(1.2f), p)
         if (it.b.last > 0) {
             p.color = Color.argb(150, 0, 0, 0)
             c.drawRect(x, it.bottom - px(5f), x + w, it.bottom, p)

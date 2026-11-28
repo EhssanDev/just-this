@@ -296,12 +296,24 @@ class MainActivity : Activity() {
             })
             box.addView(kit.switchRow(getString(R.string.sounds), Cfg.bool(this, Cfg.SOUND, true)) { Cfg.put(this, Cfg.SOUND, it) })
             box.addView(kit.section(getString(R.string.language)))
-            val codes = listOf("", "en", "ar", "de")
-            box.addView(kit.seg(listOf(getString(R.string.lang_system), "English", "العربية", "Deutsch"), codes.indexOf(Lang.get(this)).coerceAtLeast(0)) { i ->
-                Lang.set(this, codes[i])
-                d.dismiss()
-                recreate()
-            })
+            val codes = Lang.codes
+            val cur = codes.indexOf(Lang.get(this)).coerceAtLeast(0)
+            val row = kit.text((if (cur == 0) getString(R.string.lang_system) else Lang.names[cur]) + "   ›", 15f)
+            row.setPadding(dp(16), dp(14), dp(16), dp(14))
+            row.background = kit.round(Color.argb(40, 128, 128, 128), 14)
+            row.setOnClickListener {
+                val items = Array(codes.size) { if (it == 0) getString(R.string.lang_system) else Lang.names[it] }
+                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(R.string.language)
+                    .setSingleChoiceItems(items, cur) { dlg, i ->
+                        dlg.dismiss()
+                        Lang.set(this, codes[i])
+                        d.dismiss()
+                        recreate()
+                    }
+                    .setNegativeButton(R.string.cancel, null).show()
+            }
+            box.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
     }
 

@@ -53,6 +53,11 @@ object Lang {
         return c.createConfigurationContext(cfg)
     }
 
+    /** "" = follow the phone. Codes match the values-xx resource folders ("in" = Indonesian, "iw" = Hebrew). */
+    val codes = listOf("", "en", "ar", "de", "es", "fr", "it", "pt", "ru", "tr", "nl", "pl", "in", "uk", "fa", "ur", "hi", "iw", "ja", "ko", "zh")
+    val names = listOf("", "English", "العربية", "Deutsch", "Español", "Français", "Italiano", "Português", "Русский", "Türkçe", "Nederlands", "Polski",
+        "Bahasa Indonesia", "Українська", "فارسی", "اردو", "हिन्दी", "עברית", "日本語", "한국어", "中文")
+
     fun get(c: Context) = c.getSharedPreferences("lib", Context.MODE_PRIVATE).getString("lang", "") ?: ""
     fun set(c: Context, code: String) = c.getSharedPreferences("lib", Context.MODE_PRIVATE).edit().putString("lang", code).apply()
 }

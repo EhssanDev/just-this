@@ -97,7 +97,7 @@ object Lib {
             PdfDoc(f).use { d ->
                 pages = d.count
                 if (pages < 1) throw ImportError("bad")
-                val w = 420
+                val w = 640
                 val bmp = d.render(0, w, (w / d.aspect).toInt().coerceIn(200, 1200))
                 cover(c, id).outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
                 bmp.recycle()
