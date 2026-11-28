@@ -328,9 +328,12 @@ class MainActivity : Activity() {
         val f = EditText(this)
         f.setText(b.title)
         f.setSingleLine()
+        val wrap = FrameLayout(this)
+        wrap.setPadding(dp(20), dp(8), dp(20), 0)
+        wrap.addView(f, FrameLayout.LayoutParams(-1, -2))
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(R.string.menu_rename)
-            .setView(f, dp(20), dp(8), dp(20), 0)
+            .setView(wrap)
             .setPositiveButton(R.string.save) { _, _ ->
                 val n = f.text.toString().trim()
                 if (n.isNotEmpty()) {
