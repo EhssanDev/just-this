@@ -73,15 +73,4 @@
     <string name="view_covers">Cover</string>
     <string name="read">Lesen</string>
     <string name="pages_n">%1$d Seiten</string>
-    <string name="listen">Buch anhören</string>
-    <string name="listen_voice">Vorlesestimme</string>
-    <string name="v_auto">Automatisch</string>
-    <string name="v_settings">Spracheinstellungen…</string>
-    <string name="listen_no_text">Dieses Buch enthält keinen lesbaren Text (vermutlich gescannte Bilder) und kann nicht vorgelesen werden.</string>
-    <string name="listen_need_voice">Für %1$s ist noch keine Stimme installiert. Jetzt installieren?</string>
-    <string name="install">Installieren</string>
-    <string name="listen_done">Das Buch ist zu Ende gelesen</string>
-    <string name="listen_noengine">Auf diesem Handy wurde keine Sprachausgabe gefunden</string>
-    <string name="listen_notif">Wird vorgelesen</string>
-    <string name="listen_stop">Stopp – ich lese selbst</string>
 </resources>

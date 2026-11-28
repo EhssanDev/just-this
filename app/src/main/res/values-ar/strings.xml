@@ -73,15 +73,4 @@
     <string name="view_covers">أغلفة</string>
     <string name="read">اقرأ</string>
     <string name="pages_n">%1$d صفحة</string>
-    <string name="listen">الاستماع إلى الكتاب</string>
-    <string name="listen_voice">صوت القراءة</string>
-    <string name="v_auto">تلقائي</string>
-    <string name="v_settings">إعدادات الصوت…</string>
-    <string name="listen_no_text">لا يوجد نص قابل للقراءة في هذا الكتاب (يبدو أنه صور ممسوحة)، لذلك لا يمكن قراءته صوتياً.</string>
-    <string name="listen_need_voice">لا يوجد على هذا الجوال صوت للغة %1$s. هل تريد تثبيته؟</string>
-    <string name="install">تثبيت</string>
-    <string name="listen_done">انتهت قراءة الكتاب</string>
-    <string name="listen_noengine">لم يُعثر على محرك قراءة صوتية في هذا الجوال</string>
-    <string name="listen_notif">قراءة صوتية</string>
-    <string name="listen_stop">إيقاف وسأقرأ بنفسي</string>
 </resources>

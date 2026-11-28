@@ -76,8 +76,6 @@ object Cfg {
     const val TAP = "r_tap"
     const val SHELF = "s_theme"     // 0 wood, 1 midnight, 2 light
     const val SORT = "s_sort"
-    const val RATE = "l_rate"       // speech rate x100
-    const val VOICE = "l_voice"     // 0 auto, 1 ar, 2 en, 3 de
     const val VIEW = "s_view"       // 0 spines on a bookcase, 1 covers
 
     fun resetReader(c: Context) = p(c).edit().remove(SIZE).remove(LOOK).remove(BRIGHT).remove(SPEED).remove(CURL)
@@ -85,11 +83,10 @@ object Cfg {
 }
 
 /** Line icons drawn in code (24x24 grid), so no image assets are needed. */
-class Ico(c: Context, var kind: Int, var color: Int = Color.WHITE, var filled: Boolean = false) : View(c) {
+class Ico(c: Context, private val kind: Int, var color: Int = Color.WHITE, var filled: Boolean = false) : View(c) {
     companion object {
         const val BACK = 0; const val PLUS = 1; const val SEARCH = 2; const val SORT = 3; const val SLIDERS = 4
         const val BOOKMARK = 5; const val GEAR = 6; const val CLOSE = 7; const val LIST = 8
-        const val HEADPHONES = 9; const val PLAY = 10; const val PAUSE = 11; const val PREV = 12; const val NEXT = 13
     }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -128,31 +125,6 @@ class Ico(c: Context, var kind: Int, var color: Int = Color.WHITE, var filled: B
                     val a = Math.PI / 4 * i
                     cv.drawLine(12f + 7f * cos(a).toFloat(), 12f + 7f * sin(a).toFloat(), 12f + 10f * cos(a).toFloat(), 12f + 10f * sin(a).toFloat(), p)
                 }
-            }
-            HEADPHONES -> {
-                cv.drawArc(android.graphics.RectF(5f, 4f, 19f, 18f), 180f, 180f, false, p)
-                cv.drawLine(5f, 11f, 5f, 15f, p); cv.drawLine(19f, 11f, 19f, 15f, p)
-                p.style = Paint.Style.FILL
-                cv.drawRoundRect(android.graphics.RectF(3.5f, 13f, 7.5f, 20f), 1.6f, 1.6f, p)
-                cv.drawRoundRect(android.graphics.RectF(16.5f, 13f, 20.5f, 20f), 1.6f, 1.6f, p)
-            }
-            PLAY -> {
-                p.style = Paint.Style.FILL
-                val q = Path(); q.moveTo(8f, 5f); q.lineTo(19f, 12f); q.lineTo(8f, 19f); q.close(); cv.drawPath(q, p)
-            }
-            PAUSE -> {
-                p.style = Paint.Style.FILL
-                cv.drawRect(7f, 5f, 10.5f, 19f, p); cv.drawRect(13.5f, 5f, 17f, 19f, p)
-            }
-            PREV -> {
-                p.style = Paint.Style.FILL
-                cv.drawRect(5f, 5f, 7.5f, 19f, p)
-                val q = Path(); q.moveTo(19f, 5f); q.lineTo(9f, 12f); q.lineTo(19f, 19f); q.close(); cv.drawPath(q, p)
-            }
-            NEXT -> {
-                p.style = Paint.Style.FILL
-                cv.drawRect(16.5f, 5f, 19f, 19f, p)
-                val q = Path(); q.moveTo(5f, 5f); q.lineTo(15f, 12f); q.lineTo(5f, 19f); q.close(); cv.drawPath(q, p)
             }
             CLOSE -> { cv.drawLine(6f, 6f, 18f, 18f, p); cv.drawLine(18f, 6f, 6f, 18f, p) }
             LIST -> {
