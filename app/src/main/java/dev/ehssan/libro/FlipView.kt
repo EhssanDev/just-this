@@ -212,6 +212,8 @@ class FlipView(c: Context) : View(c) {
         invalidate()
     }
 
+    fun pageRect() = android.graphics.RectF(pl, pt, pl + pw, pt + ph)
+
     fun release() {
         anim?.cancel()
         exec.shutdownNow()

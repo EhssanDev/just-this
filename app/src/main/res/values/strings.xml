@@ -68,4 +68,9 @@
     <string name="bm_clear">Clear all</string>
     <string name="bm_page">Page %1$d</string>
     <string name="zoom_hint">Double-tap or pinch to zoom</string>
+    <string name="shelf_view">Shelf view</string>
+    <string name="view_spines">Spines (bookcase)</string>
+    <string name="view_covers">Covers</string>
+    <string name="read">Read</string>
+    <string name="pages_n">%1$d pages</string>
 </resources>

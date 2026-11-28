@@ -68,4 +68,9 @@
     <string name="bm_clear">Alle löschen</string>
     <string name="bm_page">Seite %1$d</string>
     <string name="zoom_hint">Doppeltippen oder zoomen</string>
+    <string name="shelf_view">Regalansicht</string>
+    <string name="view_spines">Buchrücken (Regal)</string>
+    <string name="view_covers">Cover</string>
+    <string name="read">Lesen</string>
+    <string name="pages_n">%1$d Seiten</string>
 </resources>

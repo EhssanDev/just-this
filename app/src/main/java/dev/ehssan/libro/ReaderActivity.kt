@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -23,6 +24,7 @@ import android.content.res.ColorStateList
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.view.animation.AccelerateInterpolator
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -184,7 +186,56 @@ class ReaderActivity : Activity() {
         flip.open(doc!!, book.last, book.rtl)
         applyDir()
         pageChanged(flip.cur, false)
-        scheduleHide()
+        if (intent.getBooleanExtra("intro", false)) runIntro(root) else scheduleHide()
+    }
+
+    /** The cover you just pulled off the shelf swings open to reveal your page. */
+    private fun runIntro(root: FrameLayout) {
+        bars = false
+        top.visibility = View.INVISIBLE
+        bottom.visibility = View.INVISIBLE
+        top.alpha = 0f
+        bottom.alpha = 0f
+        miniTv.alpha = 0f
+        flip.visibility = View.INVISIBLE
+        flip.post {
+            val r = flip.pageRect()
+            val iv = ImageView(this)
+            iv.scaleType = ImageView.ScaleType.FIT_XY
+            try {
+                iv.setImageBitmap(BitmapFactory.decodeFile(Lib.cover(this, book.id).path))
+            } catch (e: Exception) {
+            }
+            val lp = FrameLayout.LayoutParams(r.width().toInt(), r.height().toInt(), Gravity.TOP or Gravity.LEFT)
+            lp.leftMargin = r.left.toInt()
+            lp.topMargin = r.top.toInt()
+            root.addView(iv, lp)
+            flip.visibility = View.VISIBLE
+            iv.pivotX = if (book.rtl) r.width() else 0f
+            iv.pivotY = r.height() / 2f
+            val d = doc
+            val w = r.width().toInt()
+            val hh = r.height().toInt()
+            var started = false
+            fun go() {
+                if (started) return
+                started = true
+                iv.animate().scaleX(0f).setStartDelay(60).setDuration(720).setInterpolator(AccelerateInterpolator(1.4f))
+                    .withEndAction {
+                        root.removeView(iv)
+                        showBars(true)
+                    }.start()
+            }
+            if (d != null) Thread {
+                try {
+                    val bm = d.render(0, w, hh)
+                    runOnUiThread { if (!started) iv.setImageBitmap(bm); go() }
+                } catch (e: Exception) {
+                    runOnUiThread { go() }
+                }
+            }.start() else go()
+            iv.postDelayed({ go() }, 450)
+        }
     }
 
     private fun icon(kind: Int, click: () -> Unit): View {

@@ -68,4 +68,9 @@
     <string name="bm_clear">حذف الكل</string>
     <string name="bm_page">صفحة %1$d</string>
     <string name="zoom_hint">انقر مرتين أو اقرص للتكبير</string>
+    <string name="shelf_view">عرض الرف</string>
+    <string name="view_spines">كعوب (مكتبة)</string>
+    <string name="view_covers">أغلفة</string>
+    <string name="read">اقرأ</string>
+    <string name="pages_n">%1$d صفحة</string>
 </resources>
