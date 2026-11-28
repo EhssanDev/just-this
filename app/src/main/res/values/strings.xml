@@ -84,14 +84,4 @@
     <string name="listen_noengine">No text-to-speech engine was found on this phone</string>
     <string name="listen_notif">Reading aloud</string>
     <string name="listen_stop">Stop and read myself</string>
-    <string name="v_better">Better voices (offline)</string>
-    <string name="v_better_hint">Natural voices that work without internet. Each needs a one-time download.</string>
-    <string name="v_installed">Installed ✓</string>
-    <string name="v_neural_on">Natural voices: ON (tap to switch to system voice)</string>
-    <string name="v_neural_off">Natural voices: OFF (tap to turn on)</string>
-    <string name="v_delete_q">Delete this voice from the phone?</string>
-    <string name="v_delete">Delete</string>
-    <string name="dl_progress">Downloading… %1$d%%</string>
-    <string name="dl_done">Voice is ready</string>
-    <string name="dl_fail">Download failed. Check your internet connection.</string>
 </resources>

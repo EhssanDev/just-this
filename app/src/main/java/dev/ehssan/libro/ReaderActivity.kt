@@ -474,81 +474,19 @@ class ReaderActivity : Activity() {
     }
 
     private fun voiceDialog() {
-        val names = arrayOf(getString(R.string.v_auto), "العربية", "English", "Deutsch", getString(R.string.v_better), getString(R.string.v_settings))
+        val names = arrayOf(getString(R.string.v_auto), "العربية", "English", "Deutsch", getString(R.string.v_settings))
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(R.string.listen_voice)
             .setItems(names) { _, w ->
-                when (w) {
-                    4 -> voicesDialog()
-                    5 -> try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) } catch (e: Exception) { }
-                    else -> {
-                        Cfg.put(this, Cfg.VOICE, w)
-                        narrator.forced = voiceLocale(w)
-                        refreshChips()
-                        narrator.restartChunk()
-                    }
+                if (w == 4) {
+                    try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) } catch (e: Exception) { }
+                } else {
+                    Cfg.put(this, Cfg.VOICE, w)
+                    narrator.forced = voiceLocale(w)
+                    refreshChips()
+                    narrator.restartChunk()
                 }
             }.show()
-    }
-
-    /** Manage the offline neural voices (download / delete / on-off). */
-    private fun voicesDialog() {
-        val on = Cfg.bool(this, Cfg.NEURAL, true)
-        val items = ArrayList<String>()
-        for (v in Voices.all) items.add(v.label + "  ·  " + (if (Voices.installed(this, v)) getString(R.string.v_installed) else "~" + v.mb + " MB"))
-        items.add(getString(if (on) R.string.v_neural_on else R.string.v_neural_off))
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.v_better)
-            .setMessage(R.string.v_better_hint)
-            .setItems(items.toTypedArray()) { _, w ->
-                if (w == Voices.all.size) {
-                    Cfg.put(this, Cfg.NEURAL, !on)
-                    narrator.restartChunk()
-                    voicesDialog()
-                } else {
-                    val v = Voices.all[w]
-                    if (Voices.installed(this, v)) {
-                        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                            .setMessage(R.string.v_delete_q)
-                            .setPositiveButton(R.string.v_delete) { _, _ ->
-                                Voices.delete(this, v)
-                                narrator.voicesChanged()
-                                narrator.restartChunk()
-                            }
-                            .setNegativeButton(R.string.cancel, null).show()
-                    } else downloadVoice(v)
-                }
-            }
-            .setNegativeButton(R.string.cancel, null).show()
-    }
-
-    private fun downloadVoice(v: Voice) {
-        val tv = TextView(this)
-        tv.setTextColor(Color.WHITE)
-        tv.textSize = 15f
-        tv.setPadding(dp(24), dp(20), dp(24), dp(8))
-        tv.text = getString(R.string.dl_progress, 0)
-        val dlg = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(v.label)
-            .setView(tv)
-            .setCancelable(false)
-            .setNegativeButton(R.string.cancel) { _, _ -> Voices.cancel = true }
-            .show()
-        Thread {
-            val ok = Voices.download(applicationContext, v) { pc ->
-                runOnUiThread { tv.text = getString(R.string.dl_progress, pc) }
-            }
-            runOnUiThread {
-                try { dlg.dismiss() } catch (e: Exception) { }
-                if (ok) {
-                    narrator.voicesChanged()
-                    Toast.makeText(this, R.string.dl_done, Toast.LENGTH_SHORT).show()
-                    narrator.restartChunk()
-                } else if (!Voices.cancel) {
-                    Toast.makeText(this, R.string.dl_fail, Toast.LENGTH_LONG).show()
-                }
-            }
-        }.start()
     }
 
     private fun toggleListen() {

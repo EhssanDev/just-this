@@ -84,14 +84,4 @@
     <string name="listen_noengine">لم يُعثر على محرك قراءة صوتية في هذا الجوال</string>
     <string name="listen_notif">قراءة صوتية</string>
     <string name="listen_stop">إيقاف وسأقرأ بنفسي</string>
-    <string name="v_better">أصوات أفضل (بدون إنترنت)</string>
-    <string name="v_better_hint">أصوات طبيعية تعمل بدون إنترنت. كل صوت يحتاج تنزيلاً لمرة واحدة.</string>
-    <string name="v_installed">مثبّت ✓</string>
-    <string name="v_neural_on">الأصوات الطبيعية: مفعّلة (اضغط لاستخدام صوت النظام)</string>
-    <string name="v_neural_off">الأصوات الطبيعية: متوقفة (اضغط للتفعيل)</string>
-    <string name="v_delete_q">حذف هذا الصوت من الجوال؟</string>
-    <string name="v_delete">حذف</string>
-    <string name="dl_progress">جارٍ التنزيل… %1$d%%</string>
-    <string name="dl_done">الصوت جاهز</string>
-    <string name="dl_fail">فشل التنزيل. تحقق من اتصالك بالإنترنت.</string>
 </resources>
