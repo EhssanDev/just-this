@@ -76,6 +76,7 @@ object Cfg {
     const val TAP = "r_tap"
     const val SHELF = "s_theme"     // 0 wood, 1 midnight, 2 light
     const val SORT = "s_sort"
+    const val SOUND = "r_sound"
     const val VIEW = "s_view"       // 0 spines on a bookcase, 1 covers
 
     fun resetReader(c: Context) = p(c).edit().remove(SIZE).remove(LOOK).remove(BRIGHT).remove(SPEED).remove(CURL)

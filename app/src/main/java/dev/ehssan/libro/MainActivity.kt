@@ -294,6 +294,7 @@ class MainActivity : Activity() {
                 d.dismiss()
                 recreate()
             })
+            box.addView(kit.switchRow(getString(R.string.sounds), Cfg.bool(this, Cfg.SOUND, true)) { Cfg.put(this, Cfg.SOUND, it) })
             box.addView(kit.section(getString(R.string.language)))
             val codes = listOf("", "en", "ar", "de")
             box.addView(kit.seg(listOf(getString(R.string.lang_system), "English", "العربية", "Deutsch"), codes.indexOf(Lang.get(this)).coerceAtLeast(0)) { i ->
@@ -439,6 +440,7 @@ class MainActivity : Activity() {
 
     private fun pullOut(b: Book, rShelf: RectF) {
         if (pull != null) return
+        Sfx.play(this, Sfx.SLIDE)
         val root = rootFl
         val sl = IntArray(2)
         val rl = IntArray(2)

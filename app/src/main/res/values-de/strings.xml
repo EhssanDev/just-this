@@ -73,4 +73,5 @@
     <string name="view_covers">Cover</string>
     <string name="read">Lesen</string>
     <string name="pages_n">%1$d Seiten</string>
+    <string name="sounds">Soundeffekte</string>
 </resources>

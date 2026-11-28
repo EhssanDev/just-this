@@ -201,6 +201,7 @@ class FlipView(c: Context) : View(c) {
     }
 
     private fun jump(d: Int) {
+        Sfx.play(context, Sfx.FLIP)
         cur = (cur + d).coerceIn(0, count - 1)
         pageSwitched()
         onPage(cur)
@@ -658,6 +659,7 @@ class FlipView(c: Context) : View(c) {
 
     private fun animateTo(target: Float, commit: Boolean) {
         mode = 2
+        if (commit) Sfx.play(context, Sfx.FLIP)
         val from = tx
         val uy0 = effUy
         val a = ValueAnimator.ofFloat(0f, 1f)

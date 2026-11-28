@@ -220,6 +220,7 @@ class ReaderActivity : Activity() {
             fun go() {
                 if (started) return
                 started = true
+                Sfx.play(this, Sfx.COVER)
                 iv.animate().scaleX(0f).setStartDelay(60).setDuration(720).setInterpolator(AccelerateInterpolator(1.4f))
                     .withEndAction {
                         root.removeView(iv)
@@ -336,6 +337,7 @@ class ReaderActivity : Activity() {
                 Cfg.put(this, Cfg.TAP, it)
                 flip.tapNav = it
             })
+            box.addView(kit.switchRow(getString(R.string.sounds), Cfg.bool(this, Cfg.SOUND, true)) { Cfg.put(this, Cfg.SOUND, it) })
             box.addView(kit.switchRow(getString(R.string.r_vol), Cfg.bool(this, Cfg.VOL, true)) { Cfg.put(this, Cfg.VOL, it) })
             box.addView(kit.switchRow(getString(R.string.r_keep), Cfg.bool(this, Cfg.KEEP, true)) {
                 Cfg.put(this, Cfg.KEEP, it)
