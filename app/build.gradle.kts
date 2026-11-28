@@ -15,9 +15,21 @@ android {
         versionName = "1.0.0"
     }
 
+    // Release signing comes from the GitHub Actions secrets (see release.yml). Without them the release build is simply unsigned.
+    val ks = System.getenv("LIBRO_KEYSTORE")
+    signingConfigs {
+        if (ks != null) create("upload") {
+            storeFile = file(ks)
+            storePassword = System.getenv("LIBRO_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("LIBRO_KEY_ALIAS")
+            keyPassword = System.getenv("LIBRO_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (ks != null) signingConfig = signingConfigs.getByName("upload")
         }
     }
 
