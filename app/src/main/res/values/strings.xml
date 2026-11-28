@@ -73,4 +73,15 @@
     <string name="view_covers">Covers</string>
     <string name="read">Read</string>
     <string name="pages_n">%1$d pages</string>
+    <string name="listen">Listen to this book</string>
+    <string name="listen_voice">Reading voice</string>
+    <string name="v_auto">Auto-detect</string>
+    <string name="v_settings">Voice settings…</string>
+    <string name="listen_no_text">This book has no readable text (it looks like scanned images), so it can\'t be read aloud.</string>
+    <string name="listen_need_voice">This phone has no voice for %1$s yet. Install it?</string>
+    <string name="install">Install</string>
+    <string name="listen_done">Finished reading the book</string>
+    <string name="listen_noengine">No text-to-speech engine was found on this phone</string>
+    <string name="listen_notif">Reading aloud</string>
+    <string name="listen_stop">Stop and read myself</string>
 </resources>
