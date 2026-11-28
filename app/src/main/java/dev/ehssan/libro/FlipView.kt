@@ -217,6 +217,7 @@ class FlipView(c: Context) : View(c) {
     fun pageRect() = android.graphics.RectF(pl, pt, pl + pw, pt + ph)
 
     fun release() {
+        Sfx.end(context, false)
         anim?.cancel()
         exec.shutdownNow()
     }
@@ -622,6 +623,8 @@ class FlipView(c: Context) : View(c) {
         dir = d
         dragging = true
         mode = 1
+        Sfx.pos(tx, 2 * pw)
+        Sfx.begin(context)
         cy = if (y0 - pt > ph / 2) ph else 0f
         parent?.requestDisallowInterceptTouchEvent(true)
         bmp(if (d > 0) cur + 1 else cur - 1)
@@ -631,6 +634,7 @@ class FlipView(c: Context) : View(c) {
         val u = ((pw - tx) / (2 * pw)).coerceIn(0f, 1f)
         val lift = (if (cy > 0) -1f else 1f) * 0.1f * ph * sin(Math.PI * u).toFloat()
         ty = (cy + effUy + lift).coerceIn(-0.2f * ph, 1.2f * ph)
+        Sfx.pos(tx, 2 * pw)
     }
 
     private fun release(vx: Float) {
@@ -665,7 +669,7 @@ class FlipView(c: Context) : View(c) {
         val a = ValueAnimator.ofFloat(0f, 1f)
         val k = when (speed) { 0 -> 0.6f; 2 -> 1.7f; else -> 1f }
         a.duration = ((260 + 260 * abs(target - from) / (2 * pw)) * k).toLong()
-        if (commit) Sfx.flip(context, a.duration)
+        Sfx.begin(context)
         a.interpolator = if (commit) AccelerateDecelerateInterpolator() else DecelerateInterpolator()
         a.addUpdateListener {
             val f = it.animatedValue as Float
@@ -682,6 +686,7 @@ class FlipView(c: Context) : View(c) {
 
             override fun onAnimationEnd(an: Animator) {
                 mode = 0
+                Sfx.end(context, commit && !cancelled)
                 if (commit && !cancelled) {
                     cur += if (dir > 0) 1 else -1
                     pageSwitched()
