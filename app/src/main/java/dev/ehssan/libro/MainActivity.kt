@@ -391,7 +391,7 @@ class MainActivity : Activity() {
             wrap.addView(shelfView, FrameLayout.LayoutParams(-1, -2))
             if (all.isEmpty()) wrap.addView(emptyView(), FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL).also { it.topMargin = dp(60) })
             content.addView(wrap, LinearLayout.LayoutParams(-1, -2))
-            return
+        }
     }
 
     private fun emptyView(): View {
