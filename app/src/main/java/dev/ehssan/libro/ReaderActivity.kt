@@ -29,6 +29,9 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import android.content.Intent
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import java.util.concurrent.Executors
 
 class ReaderActivity : Activity() {
@@ -54,6 +57,15 @@ class ReaderActivity : Activity() {
     private var tracking = false
     private var inset = intArrayOf(0, 0, 0, 0)
     private val h = Handler(Looper.getMainLooper())
+    private lateinit var narrator: Narrator
+    private lateinit var player: LinearLayout
+    private lateinit var playIco: Ico
+    private lateinit var speedTv: TextView
+    private lateinit var voiceTv: TextView
+    private var listening = false
+    private var autoFlip = false
+    private var resumed = false
+    private val rates = floatArrayOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
     private val hide = Runnable { showBars(false) }
     private val thumbExec = Executors.newSingleThreadExecutor()
     private var thumbSeq = 0
@@ -111,6 +123,7 @@ class ReaderActivity : Activity() {
         bmIco.layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
         top.addView(bmIco)
         top.addView(icon(Ico.LIST) { marksDialog() })
+        top.addView(icon(Ico.HEADPHONES) { toggleListen() })
         top.addView(icon(Ico.SLIDERS) { settingsSheet() })
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
@@ -155,6 +168,69 @@ class ReaderActivity : Activity() {
         bottom.addView(seek, LinearLayout.LayoutParams(-1, -2))
         root.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
 
+        // listening player
+        player = LinearLayout(this)
+        player.gravity = Gravity.CENTER_VERTICAL
+        player.background = kit.round(Color.argb(240, 28, 30, 35), 30)
+        player.setPadding(dp(10), dp(6), dp(10), dp(6))
+        player.elevation = dp(10).toFloat()
+        player.addView(icon(Ico.PREV) { flip.goTo(flip.cur - 1) })
+        val playBg = FrameLayout(this)
+        playBg.background = GradientDrawable().also { it.shape = GradientDrawable.OVAL; it.setColor(Color.rgb(232, 184, 75)) }
+        playIco = Ico(this, Ico.PAUSE, Color.rgb(40, 28, 14))
+        playBg.addView(playIco, FrameLayout.LayoutParams(-1, -1))
+        playBg.setOnClickListener { if (narrator.paused) narrator.resume() else narrator.pause() }
+        player.addView(playBg, LinearLayout.LayoutParams(dp(52), dp(52)).also { it.marginStart = dp(4); it.marginEnd = dp(4) })
+        player.addView(icon(Ico.NEXT) { flip.goTo(flip.cur + 1) })
+        speedTv = chip { cycleSpeed() }
+        voiceTv = chip { voiceDialog() }
+        player.addView(speedTv, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(6) })
+        player.addView(voiceTv, LinearLayout.LayoutParams(-2, -2).also { it.marginStart = dp(6) })
+        player.addView(icon(Ico.CLOSE) { stopListen() })
+        player.visibility = View.GONE
+        root.addView(player, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).also { it.bottomMargin = dp(24) })
+
+        narrator = Narrator(this, Lib.pdf(this, b.id), doc!!.count, object : Narrator.Cb {
+            override fun state(playing: Boolean) {
+                playIco.kind = if (playing) Ico.PAUSE else Ico.PLAY
+                playIco.invalidate()
+            }
+
+            override fun goPage(p: Int) {
+                autoFlip = true
+                h.postDelayed({ autoFlip = false }, 2500)
+                if (resumed) flip.next() else flip.goTo(p)
+            }
+
+            override fun ended(reason: String) {
+                setListening(false)
+                ListenService.stop(this@ReaderActivity)
+                when (reason) {
+                    "finished" -> Toast.makeText(this@ReaderActivity, R.string.listen_done, Toast.LENGTH_LONG).show()
+                    "notext" -> Toast.makeText(this@ReaderActivity, R.string.listen_no_text, Toast.LENGTH_LONG).show()
+                    else -> Toast.makeText(this@ReaderActivity, R.string.listen_noengine, Toast.LENGTH_LONG).show()
+                }
+            }
+
+            override fun needVoice(loc: Locale) {
+                setListening(false)
+                ListenService.stop(this@ReaderActivity)
+                AlertDialog.Builder(this@ReaderActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setMessage(getString(R.string.listen_need_voice, loc.displayLanguage))
+                    .setPositiveButton(R.string.install) { _, _ ->
+                        try {
+                            startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+                        } catch (e: Exception) {
+                            try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) } catch (e2: Exception) { }
+                        }
+                    }
+                    .setNegativeButton(R.string.cancel, null).show()
+            }
+        })
+        narrator.rate = Cfg.int(this, Cfg.RATE, 100) / 100f
+        narrator.forced = voiceLocale(Cfg.int(this, Cfg.VOICE, 0))
+        refreshChips()
+
         // page preview while scrubbing
         preview = LinearLayout(this)
         preview.orientation = LinearLayout.VERTICAL
@@ -177,10 +253,17 @@ class ReaderActivity : Activity() {
             inset = i
             top.setPadding(i[0], i[1] + dp(2), i[2], dp(16))
             bottom.setPadding(i[0], 0, i[2], i[3])
+            (player.layoutParams as FrameLayout.LayoutParams).bottomMargin = i[3] + dp(22)
+            player.requestLayout()
             ins
         }
         setContentView(root)
-        flip.onPage = { p -> pageChanged(p, true) }
+        flip.onPage = { p ->
+            pageChanged(p, true)
+            if (narrator.active) {
+                if (autoFlip) autoFlip = false else narrator.jumpTo(p)
+            }
+        }
         flip.onCenterTap = { showBars(!bars) }
         applySettings()
         flip.open(doc!!, book.last, book.rtl)
@@ -355,6 +438,85 @@ class ReaderActivity : Activity() {
         d.setOnDismissListener { immersive(); scheduleHide() }
     }
 
+    // ---------- listening (read aloud) ----------
+
+    private fun chip(click: () -> Unit): TextView {
+        val t = TextView(this)
+        t.setTextColor(Color.WHITE)
+        t.textSize = 12.5f
+        t.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        t.gravity = Gravity.CENTER
+        t.setPadding(dp(11), dp(8), dp(11), dp(8))
+        t.background = kit.round(Color.argb(60, 255, 255, 255), 14)
+        t.setOnClickListener { click() }
+        return t
+    }
+
+    private fun voiceLocale(i: Int): Locale? = when (i) {
+        1 -> Locale("ar")
+        2 -> Locale.ENGLISH
+        3 -> Locale.GERMAN
+        else -> null
+    }
+
+    private fun refreshChips() {
+        speedTv.text = String.format(Locale.US, "%.2f", narrator.rate).trimEnd('0').let { if (it.endsWith(".")) it + "0" else it } + "×"
+        voiceTv.text = listOf("AUTO", "AR", "EN", "DE")[Cfg.int(this, Cfg.VOICE, 0).coerceIn(0, 3)]
+    }
+
+    private fun cycleSpeed() {
+        val i = rates.indexOfFirst { it > narrator.rate + 0.01f }
+        val r = if (i < 0) rates[0] else rates[i]
+        narrator.rate = r
+        Cfg.put(this, Cfg.RATE, (r * 100).toInt())
+        refreshChips()
+        narrator.restartChunk()
+    }
+
+    private fun voiceDialog() {
+        val names = arrayOf(getString(R.string.v_auto), "العربية", "English", "Deutsch", getString(R.string.v_settings))
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.listen_voice)
+            .setItems(names) { _, w ->
+                if (w == 4) {
+                    try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) } catch (e: Exception) { }
+                } else {
+                    Cfg.put(this, Cfg.VOICE, w)
+                    narrator.forced = voiceLocale(w)
+                    refreshChips()
+                    narrator.restartChunk()
+                }
+            }.show()
+    }
+
+    private fun toggleListen() {
+        if (narrator.active) {
+            stopListen()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5)
+        }
+        ListenService.start(this, book.id, book.title)
+        setListening(true)
+        narrator.start(flip.cur)
+        showBars(false)
+    }
+
+    private fun stopListen() {
+        narrator.stop()
+        ListenService.stop(this)
+        setListening(false)
+    }
+
+    private fun setListening(on: Boolean) {
+        listening = on
+        player.visibility = if (on) View.VISIBLE else View.GONE
+        if (bars) bottom.visibility = if (on) View.INVISIBLE else View.VISIBLE
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        refreshChips()
+    }
+
     // ---------- bookmarks / go to ----------
 
     private fun toggleMark() {
@@ -459,7 +621,7 @@ class ReaderActivity : Activity() {
         bottom.animate().alpha(v).setDuration(200).start()
         miniTv.animate().alpha(if (on) 0f else 1f).setDuration(200).start()
         top.visibility = if (on) View.VISIBLE else View.INVISIBLE
-        bottom.visibility = if (on) View.VISIBLE else View.INVISIBLE
+        bottom.visibility = if (on && !listening) View.VISIBLE else View.INVISIBLE
         if (on) scheduleHide()
     }
 
@@ -501,14 +663,22 @@ class ReaderActivity : Activity() {
         return super.onKeyUp(k, e)
     }
 
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+    }
+
     override fun onPause() {
         super.onPause()
+        resumed = false
         if (::flip.isInitialized) Lib.update(this, book.id) { it.last = flip.cur; it.opened = System.currentTimeMillis() }
     }
 
     override fun onDestroy() {
         h.removeCallbacks(hide)
         thumbExec.shutdownNow()
+        if (::narrator.isInitialized) narrator.shutdown()
+        ListenService.stop(this)
         if (::flip.isInitialized) flip.release()
         doc?.close()
         super.onDestroy()
