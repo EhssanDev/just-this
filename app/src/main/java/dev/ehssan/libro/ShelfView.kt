@@ -48,6 +48,9 @@ class ShelfView(c: Context) : View(c) {
             invalidate()
         }
     var minH = 0
+    var covers = false
+        set(x) { field = x; tile?.recycle(); tile = null; requestLayout(); invalidate() }
+    var coverOf: (Book) -> Bitmap? = { null }
 
     private val d = c.resources.displayMetrics.density
     private fun px(v: Float) = v * d
@@ -77,27 +80,43 @@ class ShelfView(c: Context) : View(c) {
 
     private fun compute(w: Int) {
         val f = (w / d / 380f).coerceIn(0.95f, 1.5f)
-        compH = px(206f) * f
-        frontH = px(15f)
         depth = px(17f)
         frameW = px(13f)
-        val topGap = px(30f) * f
-        val bookMaxH = compH - frontH - depth * 0.4f - topGap
         val innerL = frameW + px(3f)
         val innerR = w - frameW - px(3f)
         placed.clear()
-        var x = innerL
         var row = 0
-        for (b in books) {
-            val bw = px(20f + min(b.pages, 600) * 0.06f) * f
-            val r = ((b.id.hashCode() and 0x7fffffff) % 100) / 100f
-            val bh = bookMaxH * (0.80f + 0.20f * r)
-            if (x + bw > innerR && x > innerL) {
-                row++
-                x = innerL
+        if (covers) {
+            frontH = px(36f)
+            val wdp = w / d
+            val cols = if (wdp >= 900) 6 else if (wdp >= 700) 5 else if (wdp >= 480) 4 else 3
+            val gap = px(12f)
+            val space = innerR - innerL - px(14f)
+            val cw = (space - (cols - 1) * gap) / cols
+            val ch = cw * 1.45f
+            compH = ch + px(34f) + frontH + depth * 0.4f
+            for ((i, b) in books.withIndex()) {
+                row = i / cols
+                val k = i % cols
+                placed.add(Placed(b, colors[b.id] ?: Color.GRAY, innerL + px(7f) + k * (cw + gap), cw, ch, row, (row + 1) * compH - frontH - depth * 0.4f))
             }
-            placed.add(Placed(b, colors[b.id] ?: Color.GRAY, x, bw, bh, row, (row + 1) * compH - frontH - depth * 0.4f))
-            x += bw + px(1.2f)
+        } else {
+            frontH = px(15f)
+            compH = px(206f) * f
+            val topGap = px(30f) * f
+            val bookMaxH = compH - frontH - depth * 0.4f - topGap
+            var x = innerL
+            for (b in books) {
+                val bw = px(20f + min(b.pages, 600) * 0.06f) * f
+                val r = ((b.id.hashCode() and 0x7fffffff) % 100) / 100f
+                val bh = bookMaxH * (0.80f + 0.20f * r)
+                if (x + bw > innerR && x > innerL) {
+                    row++
+                    x = innerL
+                }
+                placed.add(Placed(b, colors[b.id] ?: Color.GRAY, x, bw, bh, row, (row + 1) * compH - frontH - depth * 0.4f))
+                x += bw + px(1.2f)
+            }
         }
         val used = if (books.isEmpty()) 0 else row + 1
         rowsTotal = max(max(used, ceil(minH / compH).toInt()), 1)
@@ -177,7 +196,8 @@ class ShelfView(c: Context) : View(c) {
 
             val row = placed.filter { it.row == i }
             for (b in row) if (b.b.id != hiddenId) drawShadow(c, b)
-            for (b in row) if (b.b.id != hiddenId) drawBook(c, b)
+            for (b in row) if (b.b.id != hiddenId) { if (covers) drawCover(c, b) else drawBook(c, b) }
+            if (covers) for (b in row) if (b.b.id != hiddenId) drawLabel(c, b, bot)
         }
         // frame sides
         p.shader = LinearGradient(0f, 0f, frameW, 0f, intArrayOf(dark(th.plank[2], 0.7f), th.plank[1], dark(th.plank[3], 0.9f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
@@ -197,6 +217,76 @@ class ShelfView(c: Context) : View(c) {
         // contact shadow on the board
         p.color = Color.argb(110, 0, 0, 0)
         c.drawOval(RectF(x - px(2f), it.bottom - px(3f), x + it.w + px(9f), it.bottom + px(5f)), p)
+    }
+
+    private val clipP = Path()
+
+    private fun drawLabel(c: Canvas, it: Placed, bot: Float) {
+        tp.color = Color.rgb(245, 233, 211)
+        tp.textSize = px(11.5f)
+        val s = TextUtils.ellipsize(it.b.title, tp, it.w, TextUtils.TruncateAt.END).toString()
+        tp.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        c.drawText(s, it.x + (it.w - tp.measureText(s)) / 2f, bot - frontH + px(15f), tp)
+        if (it.b.last > 0) {
+            val pc = ((it.b.last + 1) * 100f / it.b.pages).toInt().coerceIn(1, 100)
+            val t2 = if (pc >= 99) "✓" else "$pc%"
+            tp.color = Color.argb(180, 245, 233, 211)
+            tp.textSize = px(10f)
+            c.drawText(t2, it.x + (it.w - tp.measureText(t2)) / 2f, bot - frontH + px(28f), tp)
+        }
+        tp.typeface = Typeface.create("serif", Typeface.BOLD)
+    }
+
+    private fun drawCover(c: Canvas, it: Placed) {
+        val x = it.x
+        val w = it.w
+        val bt = it.bottom - it.h
+        val lift = if (pressedId == it.b.id) px(6f) else 0f
+        c.save()
+        c.translate(0f, -lift)
+        val r = px(2.5f)
+        clipP.reset()
+        clipP.addRoundRect(RectF(x, bt, x + w, it.bottom), r, r, Path.Direction.CW)
+        c.save()
+        c.clipPath(clipP)
+        val bm = coverOf(it.b)
+        p.shader = null
+        if (bm != null) {
+            val s = max(w / bm.width, it.h / bm.height)
+            val sw = bm.width * s
+            val sh = bm.height * s
+            val l = x + (w - sw) / 2f
+            val t = bt + (it.h - sh) / 2f
+            c.drawBitmap(bm, null, RectF(l, t, l + sw, t + sh), p)
+        } else {
+            p.color = it.color
+            c.drawRect(x, bt, x + w, it.bottom, p)
+            tp.color = Color.WHITE
+            tp.textSize = px(14f)
+            val s = TextUtils.ellipsize(it.b.title, tp, w - px(16f), TextUtils.TruncateAt.END).toString()
+            c.drawText(s, x + (w - tp.measureText(s)) / 2f, bt + it.h / 2f, tp)
+        }
+        // spine edge on the binding side (right for right-to-left books)
+        val sx0 = if (it.b.rtl) x + w else x
+        val sx1 = if (it.b.rtl) x + w - px(14f) else x + px(14f)
+        p.shader = LinearGradient(sx0, 0f, sx1, 0f, Color.argb(120, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        c.drawRect(x, bt, x + w, it.bottom, p)
+        p.shader = LinearGradient(x, bt, x + w, it.bottom, Color.argb(40, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        c.drawRect(x, bt, x + w, it.bottom, p)
+        p.shader = null
+        if (it.b.last > 0) {
+            p.color = Color.argb(150, 0, 0, 0)
+            c.drawRect(x, it.bottom - px(5f), x + w, it.bottom, p)
+            p.color = Color.rgb(232, 184, 75)
+            c.drawRect(x, it.bottom - px(5f), x + w * (it.b.last + 1f) / it.b.pages, it.bottom, p)
+        }
+        val m = match
+        if (m != null && !m.contains(it.b.id)) {
+            p.color = Color.argb(165, 0, 0, 0)
+            c.drawRect(x, bt, x + w, it.bottom, p)
+        }
+        c.restore()
+        c.restore()
     }
 
     private fun drawBook(c: Canvas, it: Placed) {

@@ -213,7 +213,7 @@ class MainActivity : Activity() {
             (col.getChildAt(0)).setPadding(dp(22) + i[0], i[1] + dp(8), dp(8) + i[2], dp(8))
             (fab.layoutParams as FrameLayout.LayoutParams).setMargins(0, 0, dp(20) + i[2], dp(24) + i[3])
             fab.requestLayout()
-            content.setPadding(0, 0, 0, if (spines()) 0 else i[3] + dp(90))
+            content.setPadding(0, 0, 0, 0)
             ins
         }
         setContentView(root)
@@ -368,7 +368,7 @@ class MainActivity : Activity() {
     private fun refresh() {
         val all = Lib.all(this)
         val q = search.text.toString().trim().lowercase()
-        var books: List<Book> = all.filter { spines() || q.isEmpty() || it.title.lowercase().contains(q) }
+        var books: List<Book> = all
         books = when (Cfg.int(this, Cfg.SORT, 0)) {
             1 -> books.sortedBy { it.title.lowercase() }
             2 -> books.sortedByDescending { it.added }
@@ -377,11 +377,13 @@ class MainActivity : Activity() {
         }
         countTv.text = if (all.isEmpty()) "" else getString(R.string.books_count, all.size)
         content.removeAllViews()
-        if (spines()) {
+        run {
             fab.visibility = View.VISIBLE
             val vh = if (scroll.height > 0) scroll.height else resources.displayMetrics.heightPixels - dp(120)
             shelfView.minH = vh
             shelfView.th = th
+            shelfView.covers = !spines()
+            shelfView.coverOf = { cover(it.id) }
             shelfView.match = if (q.isEmpty()) null else books.filter { it.title.lowercase().contains(q) }.map { it.id }.toSet()
             shelfView.setBooks(books) { spineColor(it) }
             (shelfView.parent as? android.view.ViewGroup)?.removeView(shelfView)
@@ -390,139 +392,6 @@ class MainActivity : Activity() {
             if (all.isEmpty()) wrap.addView(emptyView(), FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL).also { it.topMargin = dp(60) })
             content.addView(wrap, LinearLayout.LayoutParams(-1, -2))
             return
-        }
-
-        // "continue reading" card
-        val cont = all.filter { it.opened > 0 && it.last in 1 until it.pages - 1 }.maxByOrNull { it.opened }
-        if (cont != null && q.isEmpty()) content.addView(continueCard(cont))
-
-        val dm = resources.displayMetrics
-        val wdp = dm.widthPixels / dm.density
-        val cols = if (wdp >= 900) 6 else if (wdp >= 700) 5 else if (wdp >= 480) 4 else 3
-        val pad = dp(18)
-        val gap = dp(14)
-        val cw = (dm.widthPixels - 2 * pad - (cols - 1) * gap) / cols
-        val ch = (cw * 1.45f).toInt()
-        val plankH = dp(44)
-        val rowH = ch + plankH + dp(10)
-        val used = if (cont != null && q.isEmpty()) dp(130) else 0
-        val rows = maxOf((books.size + cols - 1) / cols, ((dm.heightPixels - dp(120) - used) / rowH).coerceAtLeast(2))
-        for (r in 0 until rows) {
-            val row = FrameLayout(this)
-            val plank = View(this)
-            plank.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, th.plank)
-            row.addView(plank, FrameLayout.LayoutParams(-1, plankH, Gravity.BOTTOM))
-            val line = LinearLayout(this)
-            line.gravity = Gravity.BOTTOM
-            line.setPadding(pad, dp(8), pad, plankH - dp(6))
-            val labels = LinearLayout(this)
-            labels.gravity = Gravity.BOTTOM
-            labels.setPadding(pad, 0, pad, dp(5))
-            for (k in 0 until cols) {
-                val idx = r * cols + k
-                val lp = LinearLayout.LayoutParams(cw, ch)
-                val lp2 = LinearLayout.LayoutParams(cw, -2)
-                if (k > 0) { lp.marginStart = gap; lp2.marginStart = gap }
-                if (idx < books.size) {
-                    val b = books[idx]
-                    val v = BookCover(this, b, cover(b.id))
-                    v.setOnClickListener { openBook(b) }
-                    v.setOnLongClickListener { menu(b); true }
-                    line.addView(v, lp)
-                    val lab = LinearLayout(this)
-                    lab.orientation = LinearLayout.VERTICAL
-                    val t = TextView(this)
-                    t.text = b.title
-                    t.setTextColor(plankText)
-                    t.textSize = 11f
-                    t.setSingleLine()
-                    t.ellipsize = TextUtils.TruncateAt.END
-                    t.gravity = Gravity.CENTER_HORIZONTAL
-                    lab.addView(t)
-                    val pc = pctOf(b)
-                    val t2 = TextView(this)
-                    t2.text = if (pc >= 99) "✓" else if (pc > 0) getString(R.string.pct, pc) else ""
-                    t2.setTextColor(Color.argb(170, 245, 233, 211))
-                    t2.textSize = 10f
-                    t2.gravity = Gravity.CENTER_HORIZONTAL
-                    lab.addView(t2)
-                    labels.addView(lab, lp2)
-                } else {
-                    line.addView(View(this), lp)
-                    labels.addView(View(this), lp2)
-                }
-            }
-            row.addView(line, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-            row.addView(labels, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-            content.addView(row, LinearLayout.LayoutParams(-1, -2))
-            if (r == 0 && books.isEmpty()) {
-                val e = LinearLayout(this)
-                e.orientation = LinearLayout.VERTICAL
-                e.gravity = Gravity.CENTER
-                e.setPadding(dp(32), 0, dp(32), dp(40))
-                val t = TextView(this)
-                t.text = getString(if (all.isEmpty()) R.string.empty_title else R.string.no_results)
-                t.setTextColor(th.text)
-                t.textSize = 22f
-                t.gravity = Gravity.CENTER
-                t.typeface = Typeface.create("serif", Typeface.BOLD)
-                e.addView(t)
-                if (all.isEmpty()) {
-                    val s = TextView(this)
-                    s.text = getString(R.string.empty_sub)
-                    s.setTextColor(th.muted)
-                    s.textSize = 14f
-                    s.gravity = Gravity.CENTER
-                    s.setPadding(0, dp(8), 0, 0)
-                    e.addView(s)
-                }
-                row.addView(e, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
-            }
-        }
-    }
-
-    private fun continueCard(b: Book): View {
-        val card = LinearLayout(this)
-        card.gravity = Gravity.CENTER_VERTICAL
-        card.background = GradientDrawable().also { it.setColor(th.card); it.cornerRadius = dp(18).toFloat() }
-        card.setPadding(dp(14), dp(14), dp(14), dp(14))
-        card.addView(BookCover(this, b, cover(b.id)), LinearLayout.LayoutParams(dp(62), dp(90)))
-        val tx = LinearLayout(this)
-        tx.orientation = LinearLayout.VERTICAL
-        tx.setPadding(dp(16), 0, dp(8), 0)
-        val lab = TextView(this)
-        lab.text = getString(R.string.continue_reading).uppercase()
-        lab.setTextColor(th.accent)
-        lab.textSize = 11f
-        lab.letterSpacing = 0.14f
-        lab.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        tx.addView(lab)
-        val t = TextView(this)
-        t.text = b.title
-        t.setTextColor(th.text)
-        t.textSize = 18f
-        t.maxLines = 2
-        t.ellipsize = TextUtils.TruncateAt.END
-        t.typeface = Typeface.create("serif", Typeface.BOLD)
-        t.setPadding(0, dp(4), 0, 0)
-        tx.addView(t)
-        val pc = pctOf(b)
-        val s = TextView(this)
-        s.text = getString(R.string.cont_info, b.last + 1, b.pages, pc)
-        s.setTextColor(th.muted)
-        s.textSize = 12.5f
-        s.setPadding(0, dp(2), 0, dp(10))
-        tx.addView(s)
-        val bar = LinearLayout(this)
-        bar.addView(View(this).also { it.setBackgroundColor(th.accent) }, LinearLayout.LayoutParams(0, -1, pc.toFloat()))
-        bar.addView(View(this).also { it.setBackgroundColor(Color.argb(60, 128, 128, 128)) }, LinearLayout.LayoutParams(0, -1, (100 - pc).toFloat()))
-        tx.addView(bar, LinearLayout.LayoutParams(-1, dp(4)))
-        card.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
-        card.setOnClickListener { openBook(b) }
-        return FrameLayout(this).also {
-            it.setPadding(dp(18), dp(8), dp(18), dp(14))
-            it.addView(card, FrameLayout.LayoutParams(-1, -2))
-        }
     }
 
     private fun emptyView(): View {
