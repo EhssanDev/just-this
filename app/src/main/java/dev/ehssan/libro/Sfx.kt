@@ -65,7 +65,7 @@ object Sfx {
             prevX = curX
             level = if (v > level) level * 0.35f + v * 0.65f else level * 0.82f + v * 0.18f
             val k = (level / 2.2f).coerceIn(0f, 1f)
-            val vol = if (level < 0.03f) 0f else (k * 0.8f + 0.2f * k * k) * 0.36f
+            val vol = if (level < 0.03f) 0f else (k * 0.8f + 0.2f * k * k) * 0.24f
             val rate = 0.82f + 0.4f * k
             if (stream != 0) {
                 sp.setVolume(stream, vol, vol)
@@ -142,7 +142,7 @@ object Sfx {
             else -> if (Random.nextBoolean()) R.raw.flip_fast else R.raw.flip_mid
         }
         // recordings are ~0.23-0.77 s long: stretch/squeeze them toward the real animation time
-        val natural = when (res) { R.raw.flip_slow -> 770f; R.raw.flip_mid -> 430f; else -> 230f }
+        val natural = when (res) { R.raw.flip_slow -> 290f; R.raw.flip_mid -> 280f; else -> 140f }
         val rate = (natural / ms.coerceAtLeast(120)).coerceIn(0.8f, 1.35f) * j(0.05f)
         val vol = (0.30f + 0.12f * mass + Random.nextFloat() * 0.06f).coerceAtMost(1f)
         go(res, vol, rate)
