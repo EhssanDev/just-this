@@ -13,7 +13,7 @@ import org.json.JSONObject
 import java.io.File
 import java.security.SecureRandom
 
-class Book(val id: String, var title: String, val pages: Int, var rtl: Boolean, var last: Int, val added: Long, var opened: Long)
+class Book(val id: String, var title: String, val pages: Int, var rtl: Boolean, var last: Int, val added: Long, var opened: Long, var marks: MutableList<Int> = ArrayList())
 
 class ImportError(val code: String) : Exception(code)
 
@@ -32,17 +32,24 @@ object Lib {
             val a = JSONArray(prefs(c).getString("books", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out.add(Book(o.getString("id"), o.getString("title"), o.getInt("pages"), o.optBoolean("rtl"), o.optInt("last"), o.optLong("added"), o.optLong("opened")))
+                out.add(Book(o.getString("id"), o.getString("title"), o.getInt("pages"), o.optBoolean("rtl"), o.optInt("last"), o.optLong("added"), o.optLong("opened"), readMarks(o)))
             }
         } catch (e: Exception) {
         }
         return out
     }
 
+    private fun readMarks(o: JSONObject): MutableList<Int> {
+        val out = ArrayList<Int>()
+        val a = o.optJSONArray("marks") ?: return out
+        for (i in 0 until a.length()) out.add(a.optInt(i))
+        return out
+    }
+
     @Synchronized
     private fun write(c: Context, l: List<Book>) {
         val a = JSONArray()
-        for (b in l) a.put(JSONObject().put("id", b.id).put("title", b.title).put("pages", b.pages).put("rtl", b.rtl).put("last", b.last).put("added", b.added).put("opened", b.opened))
+        for (b in l) a.put(JSONObject().put("id", b.id).put("title", b.title).put("pages", b.pages).put("rtl", b.rtl).put("last", b.last).put("added", b.added).put("opened", b.opened).put("marks", JSONArray(b.marks)))
         prefs(c).edit().putString("books", a.toString()).apply()
     }
 

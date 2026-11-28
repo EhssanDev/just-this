@@ -7,14 +7,19 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.util.LruCache
+import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
@@ -26,8 +31,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * A single page on a desk that can be turned like paper: drag, fling or tap.
- * All geometry is done in "logical" coordinates (spine on the left). For right-to-left books the whole
+ * A single page on a desk that can be turned like paper: drag, fling or tap. Pinch / double-tap to zoom.
+ * All page-turn geometry is done in "logical" coordinates (spine on the left). For right-to-left books the whole
  * scene is simply mirrored, so the page turns from the other side.
  */
 class FlipView(c: Context) : View(c) {
@@ -45,6 +50,22 @@ class FlipView(c: Context) : View(c) {
     var cur = 0
         private set
 
+    /** Share of the screen the book occupies (0.6 .. 1). */
+    var sizeScale = 1f
+        set(v) {
+            field = v.coerceIn(0.5f, 1f)
+            relayout()
+        }
+    var look = 0
+        set(v) {
+            field = v
+            applyLook()
+            invalidate()
+        }
+    var curl = true
+    var speed = 1
+    var tapNav = true
+
     private var doc: PdfDoc? = null
     private val exec = Executors.newSingleThreadExecutor()
     private val pending = HashSet<Int>()
@@ -61,9 +82,10 @@ class FlipView(c: Context) : View(c) {
     private var ph = 0f
 
     private val deskP = Paint()
-    private val paperP = Paint().apply { color = Color.rgb(246, 240, 228) }
+    private val paperP = Paint()
     private val shadowP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 0, 0, 0) }
     private val spineP = Paint()
+    private val pageP = Paint(Paint.FILTER_BITMAP_FLAG)
     private val flapBmpP = Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = 70 }
     private val gradP = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edgeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -73,6 +95,9 @@ class FlipView(c: Context) : View(c) {
     }
     private val stackP = Paint()
     private val mirrorM = Matrix()
+    private var stackBase = intArrayOf(236, 230, 216)
+    private var deskA = Color.rgb(46, 37, 29)
+    private var deskB = Color.rgb(17, 13, 10)
 
     // flip state
     private var mode = 0 // 0 idle, 1 dragging, 2 animating
@@ -89,14 +114,64 @@ class FlipView(c: Context) : View(c) {
     private var anim: ValueAnimator? = null
     private val slop = ViewConfiguration.get(c).scaledTouchSlop
 
+    // zoom state
+    private var z = 1f
+    private var panX = 0f
+    private var panY = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+    private var hi: Bitmap? = null
+    private var hiIdx = -1
+    private var hiScale = 1f
+    private var hiBusy = false
+
+    private val scaleD = ScaleGestureDetector(c, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(d: ScaleGestureDetector): Boolean = mode == 0
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            zoomTo((z * d.scaleFactor).coerceIn(1f, 4f), d.focusX, d.focusY)
+            return true
+        }
+
+        override fun onScaleEnd(d: ScaleGestureDetector) {
+            if (z < 1.03f) resetZoom()
+            invalidate()
+            scheduleHi()
+        }
+    })
+
+    private val gestureD = GestureDetector(c, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDoubleTap(e: MotionEvent): Boolean {
+            if (mode != 0) return false
+            if (z > 1.05f) {
+                resetZoom()
+                invalidate()
+            } else if (inMiddle(e.x)) {
+                zoomTo(2.4f, e.x, e.y)
+                invalidate()
+                scheduleHi()
+            }
+            return true
+        }
+
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            if (mode == 0 && (z > 1.05f || inMiddle(e.x) || !tapNav)) onCenterTap()
+            return true
+        }
+    })
+
+    private fun inMiddle(x: Float) = x / width in 0.28f..0.72f
+
+    init {
+        applyLook()
+    }
+
     fun open(d: PdfDoc, start: Int, rightToLeft: Boolean) {
         doc = d
         count = d.count
         aspect = d.aspect
         cur = start.coerceIn(0, count - 1)
         rtl = rightToLeft
-        layoutPage()
-        prefetch()
+        relayout()
         invalidate()
     }
 
@@ -105,9 +180,36 @@ class FlipView(c: Context) : View(c) {
         val n = i.coerceIn(0, count - 1)
         if (n == cur) return
         cur = n
+        pageSwitched()
+        onPage(cur)
+    }
+
+    fun next() {
+        if (mode != 0 || cur >= count - 1) return
+        if (curl) {
+            dir = 1
+            startAnim(pw, -pw)
+        } else jump(1)
+    }
+
+    fun prev() {
+        if (mode != 0 || cur <= 0) return
+        if (curl) {
+            dir = -1
+            startAnim(-pw, pw)
+        } else jump(-1)
+    }
+
+    private fun jump(d: Int) {
+        cur = (cur + d).coerceIn(0, count - 1)
+        pageSwitched()
+        onPage(cur)
+    }
+
+    private fun pageSwitched() {
+        resetZoom()
         prefetch()
         invalidate()
-        onPage(cur)
     }
 
     fun release() {
@@ -115,19 +217,50 @@ class FlipView(c: Context) : View(c) {
         exec.shutdownNow()
     }
 
+    // ---------- look ----------
+
+    private fun applyLook() {
+        val m: FloatArray? = when (look) {
+            1 -> floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, .94f, 0f, 0f, 0f, 0f, 0f, .80f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)
+            2 -> floatArrayOf(-.86f, 0f, 0f, 0f, 218f, 0f, -.86f, 0f, 0f, 218f, 0f, 0f, -.86f, 0f, 218f, 0f, 0f, 0f, 1f, 0f)
+            3 -> floatArrayOf(-.82f, 0f, 0f, 0f, 214f, 0f, -.64f, 0f, 0f, 168f, 0f, 0f, -.40f, 0f, 100f, 0f, 0f, 0f, 1f, 0f)
+            else -> null
+        }
+        val f = if (m == null) null else ColorMatrixColorFilter(ColorMatrix(m))
+        pageP.colorFilter = f
+        flapBmpP.colorFilter = f
+        when (look) {
+            1 -> { paperP.color = Color.rgb(250, 236, 204); stackBase = intArrayOf(240, 224, 190) }
+            2 -> { paperP.color = Color.rgb(8, 8, 10); stackBase = intArrayOf(54, 54, 58) }
+            3 -> { paperP.color = Color.rgb(8, 5, 2); stackBase = intArrayOf(60, 44, 26) }
+            else -> { paperP.color = Color.rgb(246, 240, 228); stackBase = intArrayOf(236, 230, 216) }
+        }
+        when (look) {
+            2 -> { deskA = Color.rgb(26, 26, 29); deskB = Color.rgb(8, 8, 9) }
+            3 -> { deskA = Color.rgb(26, 19, 12); deskB = Color.rgb(7, 5, 3) }
+            else -> { deskA = Color.rgb(46, 37, 29); deskB = Color.rgb(17, 13, 10) }
+        }
+        if (width > 0) deskP.shader = RadialGradient(width / 2f, height / 2f, maxOf(width, height) * 0.75f, deskA, deskB, Shader.TileMode.CLAMP)
+    }
+
     // ---------- layout / rendering ----------
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        deskP.shader = RadialGradient(w / 2f, h / 2f, maxOf(w, h) * 0.75f, Color.rgb(46, 37, 29), Color.rgb(17, 13, 10), Shader.TileMode.CLAMP)
+        applyLook()
+        relayout()
+    }
+
+    private fun relayout() {
         layoutPage()
         prefetch()
+        invalidate()
     }
 
     private fun layoutPage() {
         if (width == 0 || height == 0) return
         val m = 14 * dn
-        val aw = width - 2 * m
-        val ah = height - 2 * m
+        val aw = (width - 2 * m) * sizeScale
+        val ah = (height - 2 * m) * sizeScale
         if (aw / ah > aspect) {
             ph = ah
             pw = ah * aspect
@@ -135,8 +268,8 @@ class FlipView(c: Context) : View(c) {
             pw = aw
             ph = aw / aspect
         }
-        pw = pw.toInt().toFloat()
-        ph = ph.toInt().toFloat()
+        pw = pw.toInt().toFloat().coerceAtLeast(2f)
+        ph = ph.toInt().toFloat().coerceAtLeast(2f)
         pl = ((width - pw) / 2f).toInt().toFloat()
         pt = ((height - ph) / 2f).toInt().toFloat()
         mirrorM.reset()
@@ -145,6 +278,9 @@ class FlipView(c: Context) : View(c) {
         spineP.shader = LinearGradient(0f, 0f, 24 * dn, 0f, Color.argb(70, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
         cache.evictAll()
         pending.clear()
+        hi = null
+        hiIdx = -1
+        resetZoom()
     }
 
     private fun bmp(i: Int): Bitmap? {
@@ -183,11 +319,94 @@ class FlipView(c: Context) : View(c) {
         for (i in intArrayOf(cur, cur + 1, cur - 1, cur + 2)) if (i in 0 until count && cache.get(i) == null) request(i)
     }
 
+    /** After zooming in, render the current page again at a higher resolution so text stays sharp. */
+    private fun scheduleHi() {
+        removeCallbacks(hiRun)
+        postDelayed(hiRun, 220)
+    }
+
+    private val hiRun = Runnable {
+        val d = doc
+        if (d == null || z < 1.15f || hiBusy || pw < 2) return@Runnable
+        var s = minOf(z * 1.15f, 3.5f)
+        if (hi != null && hiIdx == cur && hiScale >= s * 0.9f) return@Runnable
+        while ((pw * s).toLong() * (ph * s).toLong() > 6_000_000L) s *= 0.9f
+        val w = (pw * s).toInt()
+        val h = (ph * s).toInt()
+        val idx = cur
+        hiBusy = true
+        try {
+            exec.execute {
+                try {
+                    val b = d.render(idx, w, h)
+                    post {
+                        hiBusy = false
+                        if (idx == cur && z > 1.05f) {
+                            hi = b
+                            hiIdx = idx
+                            hiScale = w / pw
+                            invalidate()
+                        }
+                    }
+                } catch (e: Exception) {
+                    post { hiBusy = false }
+                }
+            }
+        } catch (e: Exception) {
+            hiBusy = false
+        }
+    }
+
+    // ---------- zoom ----------
+
+    private fun resetZoom() {
+        z = 1f
+        panX = 0f
+        panY = 0f
+        hi = null
+        hiIdx = -1
+    }
+
+    private fun zoomTo(nz: Float, fx0: Float, fy0: Float) {
+        val r = nz / z
+        val fx = fx0 - width / 2f
+        val fy = fy0 - height / 2f
+        panX = fx - r * (fx - panX)
+        panY = fy - r * (fy - panY)
+        z = nz
+        clampPan()
+        invalidate()
+    }
+
+    private fun clampPan() {
+        val sw = pw * z
+        val sh = ph * z
+        val mx = if (sw > width) (sw - width) / 2f + 20 * dn else 0f
+        val my = if (sh > height) (sh - height) / 2f + 20 * dn else 0f
+        panX = panX.coerceIn(-mx, mx)
+        panY = panY.coerceIn(-my, my)
+    }
+
     // ---------- drawing ----------
 
     override fun onDraw(c: Canvas) {
+        deskP.shader = RadialGradient(width / 2f, height / 2f, maxOf(width, height) * 0.75f, deskA, deskB, Shader.TileMode.CLAMP)
         c.drawPaint(deskP)
         if (pw < 2 || count == 0) return
+        if (z > 1.01f && mode == 0) {
+            c.save()
+            c.translate(width / 2f + panX, height / 2f + panY)
+            c.scale(z, z)
+            c.translate(-(pl + pw / 2f), -(pt + ph / 2f))
+            val b = cache.get(cur)
+            val h = if (hi != null && hiIdx == cur) hi else null
+            val dst = RectF(pl, pt, pl + pw, pt + ph)
+            if (h != null) c.drawBitmap(h, null, dst, pageP)
+            else if (b != null) c.drawBitmap(b, null, dst, pageP)
+            else c.drawRect(dst, paperP)
+            c.restore()
+            return
+        }
         c.save()
         c.translate(pl, pt)
         if (rtl) {
@@ -211,14 +430,14 @@ class FlipView(c: Context) : View(c) {
         if (stacks) {
             // thin edges of the pages still to read (right) and already read (left)
             for (k in 1..3) {
-                stackP.color = Color.rgb(236 - k * 14, 230 - k * 14, 216 - k * 14)
+                stackP.color = Color.rgb((stackBase[0] - k * 12).coerceAtLeast(0), (stackBase[1] - k * 12).coerceAtLeast(0), (stackBase[2] - k * 12).coerceAtLeast(0))
                 if (cur < count - 1) c.drawRect(pw, k * 2 * dn, pw + k * 1.6f * dn, ph - k * dn, stackP)
                 if (cur > 0) c.drawRect(-k * 1.6f * dn, k * dn, 0f, ph - k * 2 * dn, stackP)
             }
         }
         val b = bmp(i)
         if (b != null) {
-            if (rtl) c.drawBitmap(b, mirrorM, null) else c.drawBitmap(b, 0f, 0f, null)
+            if (rtl) c.drawBitmap(b, mirrorM, pageP) else c.drawBitmap(b, 0f, 0f, pageP)
         } else c.drawRect(0f, 0f, pw, ph, paperP)
         c.drawRect(0f, 0f, 24 * dn, ph, spineP)
     }
@@ -322,11 +541,21 @@ class FlipView(c: Context) : View(c) {
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (pw < 2 || count == 0) return true
+        scaleD.onTouchEvent(e)
+        gestureD.onTouchEvent(e)
+        if (scaleD.isInProgress || e.pointerCount > 1) {
+            if (dragging) release(0f)
+            lastX = e.x
+            lastY = e.y
+            return true
+        }
         if (mode == 2) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 lx0 = lx(e.x)
                 y0 = e.y
+                lastX = e.x
+                lastY = e.y
                 downT = e.eventTime
                 dragging = false
                 vt?.recycle()
@@ -334,8 +563,17 @@ class FlipView(c: Context) : View(c) {
                 vt!!.addMovement(e)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (z > 1.01f) {
+                    panX += e.x - lastX
+                    panY += e.y - lastY
+                    lastX = e.x
+                    lastY = e.y
+                    clampPan()
+                    invalidate()
+                    return true
+                }
                 vt?.addMovement(e)
-                if (!dragging) {
+                if (!dragging && curl) {
                     val dxm = lx(e.x) - lx0
                     if (abs(dxm) > slop && abs(dxm) > abs(e.y - y0) * 0.5f) startDrag(if (dxm < 0) 1 else -1)
                 }
@@ -349,11 +587,19 @@ class FlipView(c: Context) : View(c) {
                 }
             }
             MotionEvent.ACTION_UP -> {
+                if (z > 1.01f) {
+                    vt?.recycle()
+                    vt = null
+                    return true
+                }
                 vt?.addMovement(e)
                 vt?.computeCurrentVelocity(1000)
                 val vx = (vt?.xVelocity ?: 0f) * (if (rtl) -1f else 1f)
+                val dxm = lx(e.x) - lx0
                 if (dragging) release(vx)
-                else if (e.eventTime - downT < 350 && abs(lx(e.x) - lx0) < slop * 2 && abs(e.y - y0) < slop * 2) tap(lx0)
+                else if (!curl && abs(dxm) > slop * 5 && abs(dxm) > abs(e.y - y0) * 1.2f) {
+                    if (dxm < 0 && cur < count - 1) jump(1) else if (dxm > 0 && cur > 0) jump(-1)
+                } else if (e.eventTime - downT < 350 && abs(dxm) < slop * 2 && abs(e.y - y0) < slop * 2) tap(lx0)
                 vt?.recycle()
                 vt = null
             }
@@ -392,14 +638,11 @@ class FlipView(c: Context) : View(c) {
     }
 
     private fun tap(x: Float) {
+        if (!tapNav) return
         val f = x / width
-        if (f < 0.33f && cur > 0) {
-            dir = -1
-            startAnim(-pw, pw)
-        } else if (f > 0.67f && cur < count - 1) {
-            dir = 1
-            startAnim(pw, -pw)
-        } else if (f in 0.33f..0.67f) onCenterTap()
+        if (f < 0.28f) {
+            prev()
+        } else if (f > 0.72f) next()
     }
 
     private fun startAnim(from: Float, to: Float) {
@@ -416,7 +659,8 @@ class FlipView(c: Context) : View(c) {
         val from = tx
         val uy0 = effUy
         val a = ValueAnimator.ofFloat(0f, 1f)
-        a.duration = (260 + 260 * abs(target - from) / (2 * pw)).toLong()
+        val k = when (speed) { 0 -> 0.6f; 2 -> 1.7f; else -> 1f }
+        a.duration = ((260 + 260 * abs(target - from) / (2 * pw)) * k).toLong()
         a.interpolator = if (commit) AccelerateDecelerateInterpolator() else DecelerateInterpolator()
         a.addUpdateListener {
             val f = it.animatedValue as Float
@@ -435,7 +679,7 @@ class FlipView(c: Context) : View(c) {
                 mode = 0
                 if (commit && !cancelled) {
                     cur += if (dir > 0) 1 else -1
-                    prefetch()
+                    pageSwitched()
                     onPage(cur)
                 }
                 invalidate()

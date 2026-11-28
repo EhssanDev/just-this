@@ -16,12 +16,15 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.text.Editable
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -29,6 +32,25 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+
+class ShelfTheme(
+    val w1: Int, val w2: Int, val plank: IntArray, val text: Int, val muted: Int,
+    val card: Int, val accent: Int, val onAccent: Int
+) {
+    companion object {
+        fun of(i: Int) = when (i) {
+            1 -> ShelfTheme(Color.rgb(19, 26, 40), Color.rgb(9, 12, 19),
+                intArrayOf(Color.rgb(78, 92, 116), Color.rgb(58, 70, 92), Color.rgb(38, 47, 64), Color.rgb(24, 30, 42)),
+                Color.rgb(226, 232, 242), Color.rgb(130, 142, 162), Color.argb(34, 255, 255, 255), Color.rgb(126, 168, 255), Color.rgb(10, 20, 40))
+            2 -> ShelfTheme(Color.rgb(246, 239, 226), Color.rgb(230, 218, 196),
+                intArrayOf(Color.rgb(201, 168, 119), Color.rgb(176, 138, 87), Color.rgb(142, 107, 62), Color.rgb(111, 82, 48)),
+                Color.rgb(58, 42, 26), Color.rgb(125, 104, 78), Color.argb(130, 255, 255, 255), Color.rgb(196, 120, 32), Color.WHITE)
+            else -> ShelfTheme(Color.rgb(61, 46, 33), Color.rgb(35, 26, 18),
+                intArrayOf(Color.rgb(168, 130, 84), Color.rgb(122, 90, 54), Color.rgb(75, 53, 32), Color.rgb(46, 31, 18)),
+                Color.rgb(245, 233, 211), Color.rgb(176, 156, 128), Color.argb(36, 255, 255, 255), Color.rgb(232, 184, 75), Color.rgb(40, 28, 14))
+        }
+    }
+}
 
 /** A book standing on the shelf: cover, spine shade on the correct side, reading progress. */
 class BookCover(c: android.content.Context, private val b: Book, private val bmp: Bitmap?) : View(c) {
@@ -90,64 +112,78 @@ class MainActivity : Activity() {
         super.attachBaseContext(Lang.wrap(b))
     }
 
-    private val cream = Color.rgb(245, 233, 211)
-    private val muted = Color.rgb(176, 156, 128)
-    private val gold = Color.rgb(232, 184, 75)
-
+    private lateinit var th: ShelfTheme
+    private lateinit var kit: Kit
     private lateinit var col: LinearLayout
-    private lateinit var shelf: LinearLayout
+    private lateinit var content: LinearLayout
     private lateinit var countTv: TextView
+    private lateinit var search: EditText
+    private lateinit var fab: FrameLayout
     private lateinit var busy: ProgressBar
     private var importing = 0
     private val covers = HashMap<String, Bitmap?>()
+    private val plankText = Color.rgb(245, 233, 211)
 
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
+        th = ShelfTheme.of(Cfg.int(this, Cfg.SHELF, 0))
+        kit = Kit(this)
         val root = FrameLayout(this)
-        root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(61, 46, 33), Color.rgb(35, 26, 18)))
+        root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(th.w1, th.w2))
         col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         root.addView(col, FrameLayout.LayoutParams(-1, -1))
 
         val head = LinearLayout(this)
         head.gravity = Gravity.CENTER_VERTICAL
-        head.setPadding(dp(20), dp(10), dp(16), dp(10))
+        head.setPadding(dp(22), dp(8), dp(8), dp(4))
         val tx = LinearLayout(this)
         tx.orientation = LinearLayout.VERTICAL
         val title = TextView(this)
         title.text = getString(R.string.app_name)
-        title.setTextColor(cream)
+        title.setTextColor(th.text)
         title.textSize = 30f
         title.typeface = Typeface.create("serif", Typeface.BOLD)
         tx.addView(title)
         countTv = TextView(this)
-        countTv.setTextColor(muted)
+        countTv.setTextColor(th.muted)
         countTv.textSize = 13f
         tx.addView(countTv)
         head.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
-        val globe = TextView(this)
-        globe.text = "🌐"
-        globe.textSize = 22f
-        globe.setPadding(dp(12), dp(8), dp(12), dp(8))
-        globe.setOnClickListener { pickLanguage() }
-        head.addView(globe)
-        val add = TextView(this)
-        add.text = getString(R.string.add_pdf)
-        add.setTextColor(Color.rgb(40, 28, 14))
-        add.textSize = 15f
-        add.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        add.setPadding(dp(18), dp(10), dp(18), dp(10))
-        add.background = GradientDrawable().also { it.setColor(gold); it.cornerRadius = dp(22).toFloat() }
-        add.setOnClickListener { pick() }
-        head.addView(add)
+        head.addView(icon(Ico.SEARCH) { toggleSearch() })
+        head.addView(icon(Ico.SORT) { sortDialog() })
+        head.addView(icon(Ico.GEAR) { settingsSheet() })
         col.addView(head)
+
+        search = EditText(this)
+        search.hint = getString(R.string.search_hint)
+        search.setHintTextColor(th.muted)
+        search.setTextColor(th.text)
+        search.textSize = 15f
+        search.setSingleLine()
+        search.background = GradientDrawable().also { it.setColor(th.card); it.cornerRadius = dp(14).toFloat() }
+        search.setPadding(dp(16), dp(10), dp(16), dp(10))
+        search.visibility = View.GONE
+        search.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(e: Editable?) { refresh() }
+            override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+            override fun onTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
+        })
+        col.addView(search, LinearLayout.LayoutParams(-1, -2).also { it.setMargins(dp(18), dp(6), dp(18), dp(6)) })
 
         val sc = ScrollView(this)
         sc.isVerticalScrollBarEnabled = false
-        shelf = LinearLayout(this)
-        shelf.orientation = LinearLayout.VERTICAL
-        sc.addView(shelf, FrameLayout.LayoutParams(-1, -2))
+        content = LinearLayout(this)
+        content.orientation = LinearLayout.VERTICAL
+        sc.addView(content, FrameLayout.LayoutParams(-1, -2))
         col.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        fab = FrameLayout(this)
+        fab.background = GradientDrawable().also { it.shape = GradientDrawable.OVAL; it.setColor(th.accent) }
+        fab.elevation = dpf(8f)
+        fab.addView(Ico(this, Ico.PLUS, th.onAccent), FrameLayout.LayoutParams(-1, -1))
+        fab.setOnClickListener { pick() }
+        root.addView(fab, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.BOTTOM or Gravity.END).also { it.setMargins(0, 0, dp(20), dp(24)) })
 
         busy = ProgressBar(this)
         busy.visibility = View.GONE
@@ -155,11 +191,21 @@ class MainActivity : Activity() {
 
         root.setOnApplyWindowInsetsListener { _, ins ->
             val i = Ui.insets(ins)
-            col.setPadding(i[0], i[1], i[2], i[3])
+            col.setPadding(i[0], i[1], i[2], 0)
+            (fab.layoutParams as FrameLayout.LayoutParams).setMargins(0, 0, dp(20) + i[2], dp(24) + i[3])
+            fab.requestLayout()
+            content.setPadding(0, 0, 0, i[3] + dp(90))
             ins
         }
         setContentView(root)
         handleIntent(intent)
+    }
+
+    private fun icon(kind: Int, click: () -> Unit): View {
+        val v = Ico(this, kind, th.text)
+        v.setOnClickListener { click() }
+        v.layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
+        return v
     }
 
     override fun onNewIntent(i: Intent) {
@@ -182,6 +228,53 @@ class MainActivity : Activity() {
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+
+    private fun toggleSearch() {
+        val on = search.visibility != View.VISIBLE
+        search.visibility = if (on) View.VISIBLE else View.GONE
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        if (on) {
+            search.requestFocus()
+            imm.showSoftInput(search, 0)
+        } else {
+            search.setText("")
+            imm.hideSoftInputFromWindow(search.windowToken, 0)
+        }
+    }
+
+    private fun sortDialog() {
+        val names = arrayOf(getString(R.string.sort_recent), getString(R.string.sort_az), getString(R.string.sort_added), getString(R.string.sort_progress))
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.sort_title)
+            .setSingleChoiceItems(names, Cfg.int(this, Cfg.SORT, 0)) { d, w ->
+                Cfg.put(this, Cfg.SORT, w)
+                d.dismiss()
+                refresh()
+            }.show()
+    }
+
+    private fun settingsSheet() {
+        kit.sheet(0f, true) { box, d ->
+            box.addView(kit.text(getString(R.string.settings), 21f, kit.ink, true, true))
+            box.addView(kit.section(getString(R.string.shelf_style)))
+            box.addView(kit.swatches(
+                listOf(Color.rgb(122, 90, 54), Color.rgb(38, 47, 64), Color.rgb(236, 224, 202)),
+                listOf(getString(R.string.style_wood), getString(R.string.style_night), getString(R.string.style_light)),
+                Cfg.int(this, Cfg.SHELF, 0)
+            ) { i ->
+                Cfg.put(this, Cfg.SHELF, i)
+                d.dismiss()
+                recreate()
+            })
+            box.addView(kit.section(getString(R.string.language)))
+            val codes = listOf("", "en", "ar", "de")
+            box.addView(kit.seg(listOf(getString(R.string.lang_system), "English", "العربية", "Deutsch"), codes.indexOf(Lang.get(this)).coerceAtLeast(0)) { i ->
+                Lang.set(this, codes[i])
+                d.dismiss()
+                recreate()
+            })
+        }
+    }
 
     private fun pick() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -242,10 +335,25 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun pctOf(b: Book) = if (b.last <= 0) 0 else ((b.last + 1) * 100f / b.pages).toInt().coerceIn(1, 100)
+
     private fun refresh() {
-        val books = Lib.all(this).sortedByDescending { maxOf(it.opened, it.added) }
-        countTv.text = if (books.isEmpty()) "" else getString(R.string.books_count, books.size)
-        shelf.removeAllViews()
+        val all = Lib.all(this)
+        val q = search.text.toString().trim().lowercase()
+        var books: List<Book> = all.filter { q.isEmpty() || it.title.lowercase().contains(q) }
+        books = when (Cfg.int(this, Cfg.SORT, 0)) {
+            1 -> books.sortedBy { it.title.lowercase() }
+            2 -> books.sortedByDescending { it.added }
+            3 -> books.sortedByDescending { it.last.toFloat() / it.pages }
+            else -> books.sortedByDescending { maxOf(it.opened, it.added) }
+        }
+        countTv.text = if (all.isEmpty()) "" else getString(R.string.books_count, all.size)
+        content.removeAllViews()
+
+        // "continue reading" card
+        val cont = all.filter { it.opened > 0 && it.last in 1 until it.pages - 1 }.maxByOrNull { it.opened }
+        if (cont != null && q.isEmpty()) content.addView(continueCard(cont))
+
         val dm = resources.displayMetrics
         val wdp = dm.widthPixels / dm.density
         val cols = if (wdp >= 900) 6 else if (wdp >= 700) 5 else if (wdp >= 480) 4 else 3
@@ -253,51 +361,125 @@ class MainActivity : Activity() {
         val gap = dp(14)
         val cw = (dm.widthPixels - 2 * pad - (cols - 1) * gap) / cols
         val ch = (cw * 1.45f).toInt()
-        val rowH = ch + dp(18) + dp(8)
-        val rows = maxOf((books.size + cols - 1) / cols, ((dm.heightPixels - dp(120)) / rowH).coerceAtLeast(2) + 0)
+        val plankH = dp(44)
+        val rowH = ch + plankH + dp(10)
+        val used = if (cont != null && q.isEmpty()) dp(130) else 0
+        val rows = maxOf((books.size + cols - 1) / cols, ((dm.heightPixels - dp(120) - used) / rowH).coerceAtLeast(2))
         for (r in 0 until rows) {
             val row = FrameLayout(this)
             val plank = View(this)
-            plank.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(168, 130, 84), Color.rgb(122, 90, 54), Color.rgb(75, 53, 32), Color.rgb(46, 31, 18)))
-            row.addView(plank, FrameLayout.LayoutParams(-1, dp(22), Gravity.BOTTOM))
+            plank.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, th.plank)
+            row.addView(plank, FrameLayout.LayoutParams(-1, plankH, Gravity.BOTTOM))
             val line = LinearLayout(this)
             line.gravity = Gravity.BOTTOM
-            line.setPadding(pad, dp(8), pad, dp(18))
+            line.setPadding(pad, dp(8), pad, plankH - dp(6))
+            val labels = LinearLayout(this)
+            labels.gravity = Gravity.BOTTOM
+            labels.setPadding(pad, 0, pad, dp(5))
             for (k in 0 until cols) {
                 val idx = r * cols + k
                 val lp = LinearLayout.LayoutParams(cw, ch)
-                if (k > 0) lp.marginStart = gap
+                val lp2 = LinearLayout.LayoutParams(cw, -2)
+                if (k > 0) { lp.marginStart = gap; lp2.marginStart = gap }
                 if (idx < books.size) {
                     val b = books[idx]
                     val v = BookCover(this, b, cover(b.id))
                     v.setOnClickListener { openBook(b) }
                     v.setOnLongClickListener { menu(b); true }
                     line.addView(v, lp)
-                } else line.addView(View(this), lp)
+                    val lab = LinearLayout(this)
+                    lab.orientation = LinearLayout.VERTICAL
+                    val t = TextView(this)
+                    t.text = b.title
+                    t.setTextColor(plankText)
+                    t.textSize = 11f
+                    t.setSingleLine()
+                    t.ellipsize = TextUtils.TruncateAt.END
+                    t.gravity = Gravity.CENTER_HORIZONTAL
+                    lab.addView(t)
+                    val pc = pctOf(b)
+                    val t2 = TextView(this)
+                    t2.text = if (pc >= 99) "✓" else if (pc > 0) getString(R.string.pct, pc) else ""
+                    t2.setTextColor(Color.argb(170, 245, 233, 211))
+                    t2.textSize = 10f
+                    t2.gravity = Gravity.CENTER_HORIZONTAL
+                    lab.addView(t2)
+                    labels.addView(lab, lp2)
+                } else {
+                    line.addView(View(this), lp)
+                    labels.addView(View(this), lp2)
+                }
             }
             row.addView(line, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-            shelf.addView(row, LinearLayout.LayoutParams(-1, -2))
+            row.addView(labels, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            content.addView(row, LinearLayout.LayoutParams(-1, -2))
             if (r == 0 && books.isEmpty()) {
                 val e = LinearLayout(this)
                 e.orientation = LinearLayout.VERTICAL
                 e.gravity = Gravity.CENTER
-                e.setPadding(dp(32), 0, dp(32), dp(24))
+                e.setPadding(dp(32), 0, dp(32), dp(40))
                 val t = TextView(this)
-                t.text = getString(R.string.empty_title)
-                t.setTextColor(cream)
+                t.text = getString(if (all.isEmpty()) R.string.empty_title else R.string.no_results)
+                t.setTextColor(th.text)
                 t.textSize = 22f
                 t.gravity = Gravity.CENTER
                 t.typeface = Typeface.create("serif", Typeface.BOLD)
                 e.addView(t)
-                val s = TextView(this)
-                s.text = getString(R.string.empty_sub)
-                s.setTextColor(muted)
-                s.textSize = 14f
-                s.gravity = Gravity.CENTER
-                s.setPadding(0, dp(8), 0, 0)
-                e.addView(s)
+                if (all.isEmpty()) {
+                    val s = TextView(this)
+                    s.text = getString(R.string.empty_sub)
+                    s.setTextColor(th.muted)
+                    s.textSize = 14f
+                    s.gravity = Gravity.CENTER
+                    s.setPadding(0, dp(8), 0, 0)
+                    e.addView(s)
+                }
                 row.addView(e, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
             }
+        }
+    }
+
+    private fun continueCard(b: Book): View {
+        val card = LinearLayout(this)
+        card.gravity = Gravity.CENTER_VERTICAL
+        card.background = GradientDrawable().also { it.setColor(th.card); it.cornerRadius = dp(18).toFloat() }
+        card.setPadding(dp(14), dp(14), dp(14), dp(14))
+        card.addView(BookCover(this, b, cover(b.id)), LinearLayout.LayoutParams(dp(62), dp(90)))
+        val tx = LinearLayout(this)
+        tx.orientation = LinearLayout.VERTICAL
+        tx.setPadding(dp(16), 0, dp(8), 0)
+        val lab = TextView(this)
+        lab.text = getString(R.string.continue_reading).uppercase()
+        lab.setTextColor(th.accent)
+        lab.textSize = 11f
+        lab.letterSpacing = 0.14f
+        lab.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        tx.addView(lab)
+        val t = TextView(this)
+        t.text = b.title
+        t.setTextColor(th.text)
+        t.textSize = 18f
+        t.maxLines = 2
+        t.ellipsize = TextUtils.TruncateAt.END
+        t.typeface = Typeface.create("serif", Typeface.BOLD)
+        t.setPadding(0, dp(4), 0, 0)
+        tx.addView(t)
+        val pc = pctOf(b)
+        val s = TextView(this)
+        s.text = getString(R.string.cont_info, b.last + 1, b.pages, pc)
+        s.setTextColor(th.muted)
+        s.textSize = 12.5f
+        s.setPadding(0, dp(2), 0, dp(10))
+        tx.addView(s)
+        val bar = LinearLayout(this)
+        bar.addView(View(this).also { it.setBackgroundColor(th.accent) }, LinearLayout.LayoutParams(0, -1, pc.toFloat()))
+        bar.addView(View(this).also { it.setBackgroundColor(Color.argb(60, 128, 128, 128)) }, LinearLayout.LayoutParams(0, -1, (100 - pc).toFloat()))
+        tx.addView(bar, LinearLayout.LayoutParams(-1, dp(4)))
+        card.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
+        card.setOnClickListener { openBook(b) }
+        return FrameLayout(this).also {
+            it.setPadding(dp(18), dp(8), dp(18), dp(14))
+            it.addView(card, FrameLayout.LayoutParams(-1, -2))
         }
     }
 
@@ -342,18 +524,5 @@ class MainActivity : Activity() {
                 }
             }
             .setNegativeButton(R.string.cancel, null).show()
-    }
-
-    private fun pickLanguage() {
-        val codes = arrayOf("", "en", "ar", "de")
-        val names = arrayOf(getString(R.string.lang_system), "English", "العربية", "Deutsch")
-        val cur = codes.indexOf(Lang.get(this)).coerceAtLeast(0)
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(R.string.language)
-            .setSingleChoiceItems(names, cur) { d, w ->
-                Lang.set(this, codes[w])
-                d.dismiss()
-                recreate()
-            }.show()
     }
 }
