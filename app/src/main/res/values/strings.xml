@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Libro</string>
+    <string name="add_pdf">＋  Add PDF</string>
+    <string name="books_count">%1$d books</string>
+    <string name="empty_title">Your shelf is empty</string>
+    <string name="empty_sub">Add a PDF and it becomes a real book whose pages you can turn.</string>
+    <string name="import_fail">Couldn\'t open this PDF</string>
+    <string name="import_pw">This PDF is password-protected</string>
+    <string name="menu_rename">Rename</string>
+    <string name="menu_dir">Page turning</string>
+    <string name="menu_delete">Remove from shelf</string>
+    <string name="delete_confirm">Remove \"%1$s\"? The copy stored inside the app is deleted too.</string>
+    <string name="dir_ltr">Left to right</string>
+    <string name="dir_rtl">Right to left (Arabic)</string>
+    <string name="dir_set">Page turning: %1$s</string>
+    <string name="page_of">%1$d / %2$d</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="language">Language</string>
+    <string name="lang_system">System default</string>
+</resources>

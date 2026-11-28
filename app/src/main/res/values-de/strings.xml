@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Libro</string>
+    <string name="add_pdf">＋  PDF hinzufügen</string>
+    <string name="books_count">%1$d Bücher</string>
+    <string name="empty_title">Dein Regal ist leer</string>
+    <string name="empty_sub">Füge ein PDF hinzu und es wird zu einem echten Buch zum Blättern.</string>
+    <string name="import_fail">Dieses PDF konnte nicht geöffnet werden</string>
+    <string name="import_pw">Dieses PDF ist passwortgeschützt</string>
+    <string name="menu_rename">Umbenennen</string>
+    <string name="menu_dir">Blätterrichtung</string>
+    <string name="menu_delete">Aus dem Regal entfernen</string>
+    <string name="delete_confirm">\"%1$s\" entfernen? Die in der App gespeicherte Kopie wird ebenfalls gelöscht.</string>
+    <string name="dir_ltr">Von links nach rechts</string>
+    <string name="dir_rtl">Von rechts nach links (Arabisch)</string>
+    <string name="dir_set">Blätterrichtung: %1$s</string>
+    <string name="page_of">%1$d / %2$d</string>
+    <string name="save">Speichern</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="language">Sprache</string>
+    <string name="lang_system">Systemstandard</string>
+</resources>

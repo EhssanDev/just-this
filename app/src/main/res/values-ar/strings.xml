@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Libro</string>
+    <string name="add_pdf">＋  إضافة PDF</string>
+    <string name="books_count">%1$d كتاب</string>
+    <string name="empty_title">رفّك فارغ</string>
+    <string name="empty_sub">أضف ملف PDF ليتحول إلى كتاب حقيقي تقلّب صفحاته.</string>
+    <string name="import_fail">تعذّر فتح هذا الملف</string>
+    <string name="import_pw">هذا الملف محمي بكلمة مرور</string>
+    <string name="menu_rename">إعادة تسمية</string>
+    <string name="menu_dir">اتجاه تقليب الصفحات</string>
+    <string name="menu_delete">إزالة من الرف</string>
+    <string name="delete_confirm">إزالة \"%1$s\"؟ سيُحذف أيضاً ما نُسخ داخل التطبيق.</string>
+    <string name="dir_ltr">من اليسار إلى اليمين</string>
+    <string name="dir_rtl">من اليمين إلى اليسار (عربي)</string>
+    <string name="dir_set">اتجاه التقليب: %1$s</string>
+    <string name="page_of">%1$d / %2$d</string>
+    <string name="save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="language">اللغة</string>
+    <string name="lang_system">لغة النظام</string>
+</resources>
