@@ -34,9 +34,9 @@
             android:name=".ReaderActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density|layoutDirection|locale" />
-        <!-- AdMob APP ID. This is Google's public TEST id: replace it with yours before publishing. -->
+        <!-- AdMob APP ID (Libro). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-3027303104334603~7664482887" />
     </application>
 </manifest>

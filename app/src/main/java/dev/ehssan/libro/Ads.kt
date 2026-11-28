@@ -19,8 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Uses Google's TEST ad unit; put your real ad unit id in BANNER_ID (and your app id in the manifest) before publishing.
  */
 object Ads {
-    /** Google's public test banner unit. Replace with your own ad unit id from AdMob. */
-    const val BANNER_ID = "ca-app-pub-3940256099942544/9214589741"
+    /** Libro banner ad unit from AdMob. */
+    const val BANNER_ID = "ca-app-pub-3027303104334603/1482538717"
 
     /** Turn ads off completely (e.g. for a build without ads). */
     const val ENABLED = true
