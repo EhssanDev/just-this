@@ -71,4 +71,5 @@
     <string name="read">Leer</string>
     <string name="pages_n">%1$d páginas</string>
     <string name="sounds">Efectos de sonido</string>
+    <string name="privacy_options">Opciones de privacidad de anuncios</string>
 </resources>

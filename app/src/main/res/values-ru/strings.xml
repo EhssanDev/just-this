@@ -71,4 +71,5 @@
     <string name="read">Читать</string>
     <string name="pages_n">Страниц: %1$d</string>
     <string name="sounds">Звуковые эффекты</string>
+    <string name="privacy_options">Параметры конфиденциальности рекламы</string>
 </resources>

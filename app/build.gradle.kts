@@ -31,6 +31,9 @@ android {
 }
 
 dependencies {
+    // Ads (AdMob) + the EU consent form (UMP).
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.1.0")
     // Only used to peek at the PDF text and decide if a book is Arabic/Hebrew (right-to-left).
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 }

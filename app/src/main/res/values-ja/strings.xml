@@ -71,4 +71,5 @@
     <string name="read">読む</string>
     <string name="pages_n">%1$dページ</string>
     <string name="sounds">効果音</string>
+    <string name="privacy_options">広告のプライバシー設定</string>
 </resources>

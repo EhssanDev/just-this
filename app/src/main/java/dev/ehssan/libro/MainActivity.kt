@@ -121,6 +121,10 @@ class MainActivity : Activity() {
     private lateinit var fab: FrameLayout
     private lateinit var busy: ProgressBar
     private lateinit var rootFl: FrameLayout
+    private lateinit var adBox: FrameLayout
+    private var adH = 0
+    private var insB = 0
+    private var adsStarted = false
     private lateinit var scroll: ScrollView
     private lateinit var shelfView: ShelfView
     private var pull: FrameLayout? = null
@@ -190,6 +194,9 @@ class MainActivity : Activity() {
         content.orientation = LinearLayout.VERTICAL
         sc.addView(content, FrameLayout.LayoutParams(-1, -2))
         col.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
+        adBox = FrameLayout(this)
+        adBox.visibility = View.GONE
+        col.addView(adBox, LinearLayout.LayoutParams(-1, -2))
 
         fab = FrameLayout(this)
         fab.background = GradientDrawable().also { it.shape = GradientDrawable.OVAL; it.setColor(th.accent) }
@@ -211,13 +218,35 @@ class MainActivity : Activity() {
             val i = Ui.insets(ins)
             col.setPadding(i[0], 0, i[2], 0)
             (col.getChildAt(0)).setPadding(dp(22) + i[0], i[1] + dp(8), dp(8) + i[2], dp(8))
-            (fab.layoutParams as FrameLayout.LayoutParams).setMargins(0, 0, dp(20) + i[2], dp(24) + i[3])
-            fab.requestLayout()
+            insB = i[3]
+            adBox.setPadding(0, 0, 0, i[3])
+            placeFab(i[2])
             content.setPadding(0, 0, 0, 0)
             ins
         }
         setContentView(root)
         handleIntent(intent)
+        if (!adsStarted) {
+            adsStarted = true
+            Ads.start(this) {
+                runOnUiThread {
+                    Ads.banner(this, adBox) { h ->
+                        adH = h
+                        placeFab(fabInsR)
+                    }
+                }
+            }
+        }
+    }
+
+    private var fabInsR = 0
+
+    /** The + button floats above the ad banner (if there is one) and the system bar. */
+    private fun placeFab(insRight: Int) {
+        fabInsR = insRight
+        val lp = fab.layoutParams as FrameLayout.LayoutParams
+        lp.setMargins(0, 0, dp(20) + insRight, dp(24) + (if (adH > 0) adH + insB else insB))
+        fab.requestLayout()
     }
 
     private fun icon(kind: Int, click: () -> Unit): View {
@@ -295,6 +324,13 @@ class MainActivity : Activity() {
                 recreate()
             })
             box.addView(kit.switchRow(getString(R.string.sounds), Cfg.bool(this, Cfg.SOUND, true)) { Cfg.put(this, Cfg.SOUND, it) })
+            if (Ads.privacyOptionsRequired(this)) {
+                val pv = kit.text(getString(R.string.privacy_options) + "   ›", 15f)
+                pv.setPadding(dp(16), dp(14), dp(16), dp(14))
+                pv.background = kit.round(Color.argb(40, 128, 128, 128), 14)
+                pv.setOnClickListener { Ads.showPrivacyOptions(this) }
+                box.addView(pv, LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(10) })
+            }
             box.addView(kit.section(getString(R.string.language)))
             val codes = Lang.codes
             val cur = codes.indexOf(Lang.get(this)).coerceAtLeast(0)
